@@ -1,0 +1,1551 @@
+---
+/**
+ * "Make a stave", the Altessa mini-game. Twelve runes stand round a crystal in its mount like the points of a
+ * wind rose, by family: Draw along the top, Bonds on the right, Qualities on the left. Two or three runes, set in
+ * order (click, tap or drag), fuse on the crystal along one axis into a single sign; Strike closes the stave with
+ * a stroke down the axis and it goes off on the scene beside it: our deck at the edge of an island, an enemy ship
+ * across the gap, the clouds far below. What happened is written under the scene, in the same panel.
+ * Named and secret staves have their own effects (components/world/altessa/stave-fx.ts); any other set is
+ * described from its runes, and staves that argue with themselves go wrong. The crystal cracks with use; once it
+ * has a crack it can be swapped for a new one, and once spent it must be. A "?" opens a few gentle hints.
+ * Named staves are kept in a book of staves (localStorage). The whole game fits one screen.
+ * Phones: the rose across the width, the buttons under it, then the scene with what happened under it; the hints
+ * open as a sheet fixed to the bottom of the screen.
+ * Logic: scripts/world/altessa-staves.ts.
+ */
+import type { StavesContent } from '~/i18n/altessa/staves.en';
+import { RUNES, FAMILIES, runeById, runeText, type RuneFamily } from './runes';
+import type { Locale } from '~/i18n';
+import StaveScene from './StaveScene.astro';
+
+type Props = StavesContent & { lang: Locale };
+const t = Astro.props;
+const rt = runeText(t.lang);
+
+/* the rose: four runes a family, thirty degrees apart; the families centred at the top, lower right, lower left */
+const ANGLES: Record<RuneFamily, number[]> = {
+  draw: [-135, -105, -75, -45],
+  bonds: [-15, 15, 45, 75],
+  qualities: [105, 135, 165, 195],
+};
+const R = 38.5; // % of the rose, to the centre of a rune
+const rad = (a: number) => (a * Math.PI) / 180;
+const runes = RUNES.map((r) => {
+  const i = RUNES.filter((x) => x.family === r.family).indexOf(r);
+  const a = ANGLES[r.family][i];
+  return { ...r, a, x: 50 + R * Math.cos(rad(a)), y: 50 + R * Math.sin(rad(a)) };
+});
+/* the dial is drawn in a 500 × 500 box round the centre */
+const RU = R * 5;
+const pt = (a: number, r: number) => `${(r * Math.cos(rad(a))).toFixed(2)} ${(r * Math.sin(rad(a))).toFixed(2)}`;
+const arc = (a0: number, a1: number, r: number, sweep: 0 | 1) => `M${pt(a0, r)} A${r} ${r} 0 0 ${sweep} ${pt(a1, r)}`;
+const familyArcs = FAMILIES.map((f) => {
+  const [a0, , , a3] = ANGLES[f.id];
+  const mid = (a0 + a3) / 2;
+  const top = Math.sin(rad(mid)) < 0;
+  return {
+    ...f,
+    ring: arc(a0 - 9, a3 + 9, RU, 1),
+    // the name runs along the outside of its arc and always reads upright
+    label: top ? arc(mid - 40, mid + 40, 237, 1) : arc(mid + 40, mid - 40, 247, 0),
+  };
+});
+const gaps = [-30, 90, 210].map((a) => pt(a, RU));
+
+/* hairline cracks in the crystal, revealed one by one as it wears; the last one splits it through */
+const CRACKS = [
+  'M30 -62 L19 -54 L15 -40',
+  'M-30 42 L-19 47 L-13 60 L-4 64',
+  'M0 -138 L-4 -119 L4 -104',
+  'M30 72 L17 81 L21 96 L8 104',
+  'M-30 -92 L-17 -85 L-11 -71 L-15 -57 L-3 -49',
+  'M15 -40 L7 -21 L13 -5 L3 10',
+  'M-4 64 L4 80 L-6 98 L0 116 L-7 128',
+  'M30 12 L19 19 L23 34 L11 44 L-1 40',
+  'M0 -138 L4 -104 L-3 -80 L6 -56 L-4 -30 L4 -4 L-6 24 L2 52 L-4 80 L4 108 L0 138',
+];
+const countText = t.count.replace('{n}', '0').replace('{total}', String(t.named.length));
+---
+
+<section class="st wrap" data-staves data-text={JSON.stringify(t)}>
+  <header class="st__head">
+    <h2 class="display d2" data-reveal>{t.title}</h2>
+    <p class="st__lead" data-reveal data-reveal-delay="0.08">{t.lead}</p>
+  </header>
+
+  <div class="st__plate" data-reveal>
+    <div class="st__game">
+      <div class="st__bench">
+        <div class="st-rose" data-rose role="group" aria-label={t.rose}>
+          <svg class="st-dial" viewBox="-250 -250 500 500" aria-hidden="true">
+            <defs>
+              {familyArcs.map((f) => <path id={`st-arc-${f.id}`} d={f.label} fill="none" />)}
+            </defs>
+            <circle class="st-dial__ring" r={RU}></circle>
+            <circle class="st-dial__inner" r={RU - 44}></circle>
+            {familyArcs.map((f) => <path class={`st-dial__fam st-dial__fam--${f.id}`} d={f.ring}></path>)}
+            {gaps.map((p) => <path class="st-dial__gap" d={`M${p} m0 -5 l4 5 l-4 5 l-4 -5 Z`}></path>)}
+            {
+              familyArcs.map((f) => (
+                <text class="st-dial__name">
+                  <textPath href={`#st-arc-${f.id}`} startOffset="50%" text-anchor="middle">
+                    {rt.families[f.id]}
+                  </textPath>
+                </text>
+              ))
+            }
+          </svg>
+
+          {
+            runes.map((r) => (
+              <button type="button" class={`st-rune st-rune--${r.family}`} data-rune={r.id} style={`left:${r.x.toFixed(3)}%;top:${r.y.toFixed(3)}%`} aria-pressed="false" aria-label={`${rt.names[r.id]}, ${rt.senses[r.id]}`}>
+                <svg class="st-rune__glyph" viewBox="-24 -44 48 88" aria-hidden="true">
+                  <path class="rune__axis" d={r.axis} />
+                  <path class="rune__marks" d={r.marks} />
+                </svg>
+                <span class="st-rune__name" aria-hidden="true">
+                  {rt.names[r.id]}
+                </span>
+              </button>
+            ))
+          }
+
+          <div class="st-frame" data-frame>
+            <svg class="st-frame__svg" viewBox="-51 -150 102 300" aria-hidden="true">
+              <defs>
+                <linearGradient id="st-gilt" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#faebc2"></stop>
+                  <stop offset="0.45" stop-color="#dcbd7e"></stop>
+                  <stop offset="0.75" stop-color="#8a6c3a"></stop>
+                  <stop offset="1" stop-color="#f6e5b8"></stop>
+                </linearGradient>
+                <linearGradient id="st-glass" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#d9cff7" stop-opacity="0.42"></stop>
+                  <stop offset="0.5" stop-color="#8f9fd8" stop-opacity="0.2"></stop>
+                  <stop offset="1" stop-color="#7fc4ec" stop-opacity="0.32"></stop>
+                </linearGradient>
+                <linearGradient id="st-sheen" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0" stop-color="#ffffff" stop-opacity="0"></stop>
+                  <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.22"></stop>
+                  <stop offset="1" stop-color="#ffffff" stop-opacity="0"></stop>
+                </linearGradient>
+                <clipPath id="st-clip">
+                  <path d="M0 -138 L30 -114 L30 114 L0 138 L-30 114 L-30 -114 Z"></path>
+                </clipPath>
+              </defs>
+              <!-- the mount -->
+              <path class="st-mount__body" d="M0 -148 L40 -116 L40 116 L0 148 L-40 116 L-40 -116 Z"></path>
+              <path class="st-mount__edge" d="M0 -148 L40 -116 L40 116 L0 148 L-40 116 L-40 -116 Z"></path>
+              <path class="st-mount__fine" d="M0 -143 L35.5 -114.5 L35.5 114.5 L0 143 L-35.5 114.5 L-35.5 -114.5 Z"></path>
+              <path class="st-mount__clamp" d="M-45 -70 h7 v14 h-7 Z M38 -70 h7 v14 h-7 Z M-45 56 h7 v14 h-7 Z M38 56 h7 v14 h-7 Z"></path>
+              <g class="st-mount__rivets">
+                <circle cx="-40" cy="-116" r="2"></circle><circle cx="40" cy="-116" r="2"></circle><circle cx="-40" cy="116" r="2"></circle><circle cx="40" cy="116" r="2"></circle>
+              </g>
+              <!-- the crystal: glass, facets, the stave carved on it, and its cracks -->
+              <g data-crystal>
+                <g clip-path="url(#st-clip)">
+                  <path class="st-glass" d="M0 -138 L30 -114 L30 114 L0 138 L-30 114 L-30 -114 Z"></path>
+                  <path class="st-facets" d="M-30 -114 L0 -96 L30 -114 M-30 114 L0 96 L30 114 M0 -138 L0 -96 M0 96 L0 138"></path>
+                  <rect class="st-sheen" x="-60" y="-150" width="40" height="300" fill="url(#st-sheen)"></rect>
+                  <path class="st-axis-wait" data-wait d="M0 -120 V120"></path>
+                  <g class="st-stave" data-stave></g>
+                  <path class="st-travel" data-travel d="M0 -124 V124" pathLength="1"></path>
+                  <g class="st-cracks">
+                    {CRACKS.map((d) => <path data-crack d={d} pathLength="1" />)}
+                  </g>
+                </g>
+                <path class="st-glass__edge" d="M0 -138 L30 -114 L30 114 L0 138 L-30 114 L-30 -114 Z"></path>
+              </g>
+            </svg>
+            <div class="st-frame__labels" data-labels aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="st-ctrl">
+          <p class="sr-only" data-status aria-live="polite">{t.status.empty}</p>
+          <div class="st-ctrl__btns">
+            <button type="button" class="st-btn st-btn--icon" data-tip-btn aria-expanded="false" aria-controls="st-tip" aria-label={t.hints.label}>
+              <svg class="st-btn__ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8.6 9.1 Q8.8 5.6 12 5.6 Q15.4 5.6 15.4 8.6 Q15.4 10.6 13.4 11.6 Q12 12.3 12 14.2 V14.8"></path>
+                <circle cx="12" cy="18.6" r="1.15"></circle>
+              </svg>
+            </button>
+            <button type="button" class="st-btn st-btn--refit" data-refit disabled>
+              <svg class="st-btn__ico st-btn__ico--crystal" viewBox="0 0 16 24" aria-hidden="true">
+                <path d="M8 1.5 L13 5.5 L13 18.5 L8 22.5 L3 18.5 L3 5.5 Z"></path>
+                <path d="M3 5.5 L8 8.5 L13 5.5 M8 8.5 V22.5"></path>
+              </svg>
+              <span>{t.refit}</span>
+            </button>
+            <button type="button" class="st-btn" data-clear disabled>{t.clear}</button>
+            <button type="button" class="st-btn st-btn--strike" data-strike disabled>{t.strike}</button>
+          </div>
+          <div class="st-tip" id="st-tip" role="dialog" aria-labelledby="st-tip-title" tabindex="-1" data-tip data-lenis-prevent hidden>
+            <div class="st-tip__slides" data-tip-slides>
+              <section class="st-tip__slide is-on" data-tip-slide aria-labelledby="st-tip-title">
+                <h3 class="display st-tip__title" id="st-tip-title">{t.hints.order.title}</h3>
+                <ol class="st-tip__steps">
+                  {
+                    t.hints.order.steps.map((st) => (
+                      <li>
+                        <span class="st-tip__pip" aria-hidden="true" />
+                        <b>{st.place}</b>
+                        <span>{st.text}</span>
+                      </li>
+                    ))
+                  }
+                </ol>
+                <p class="st-tip__note">{t.hints.order.note}</p>
+                <p class="st-tip__sub">{t.hints.nudges.title}</p>
+                <ul class="st-tip__list">
+                  {t.hints.nudges.items.map((n) => <li>{n}</li>)}
+                </ul>
+              </section>
+              <section class="st-tip__slide" data-tip-slide aria-label={t.hints.examples.title}>
+                <h3 class="display st-tip__title">{t.hints.examples.title}</h3>
+                <ul class="st-tip__ex">
+                  {
+                    t.hints.examples.items.map((ex) => (
+                      <li>
+                        <span class="st-tip__glyphs" aria-hidden="true">
+                          {ex.runes.map((id) => (
+                            <svg viewBox="-24 -44 48 88">
+                              <path d={runeById[id].axis} />
+                              <path d={runeById[id].marks} />
+                            </svg>
+                          ))}
+                        </span>
+                        <span class="st-tip__ex-body">
+                          <b>{ex.name}</b>
+                          <span class="st-tip__ex-runes">{ex.runes.map((id) => rt.names[id]).join(' · ')}</span>
+                          <span>{ex.text}</span>
+                        </span>
+                      </li>
+                    ))
+                  }
+                </ul>
+              </section>
+            </div>
+            <div class="st-tip__nav">
+              <button type="button" class="st-tip__arrow" data-tip-prev aria-label={t.hints.prev}>
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 L4 6 L7.5 9.5"></path></svg>
+              </button>
+              {
+                [0, 1].map((n) => (
+                  <button
+                    type="button"
+                    class="st-tip__dot"
+                    data-tip-dot={n}
+                    aria-label={t.hints.slide.replace('{n}', String(n + 1)).replace('{total}', '2')}
+                    aria-pressed={n === 0 ? 'true' : 'false'}
+                  />
+                ))
+              }
+              <button type="button" class="st-tip__arrow" data-tip-next aria-label={t.hints.next}>
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 L8 6 L4.5 9.5"></path></svg>
+              </button>
+            </div>
+            <button type="button" class="st-tip__close" data-tip-close aria-label={t.hints.close}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="st-stage">
+        <div class="st-stage__body">
+          <div class="st-scene" role="img" aria-label={t.scene} data-scene>
+            <StaveScene />
+          </div>
+          <div class="st-cap" data-cap aria-live="polite">
+            <span class="st-cap__sign" data-cap-sign aria-hidden="true"></span>
+            <div class="st-cap__body">
+              <div class="st-cap__head" data-cap-head hidden>
+                <h3 class="display st-cap__name" data-cap-name></h3>
+                <p class="st-cap__runes" data-cap-runes></p>
+              </div>
+              <p class="st-cap__text" data-cap-text>{t.idle}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-book" data-book>
+      <button type="button" class="st-book__toggle" data-book-toggle aria-expanded="false" aria-controls="st-book-panel">
+        <span class="st-book__title">{t.book}</span>
+        <span class="st-book__count" data-count>{countText}</span>
+        <svg class="st-book__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5 L8 10.5 L12 6.5"></path></svg>
+      </button>
+      <div class="st-book__panel" id="st-book-panel" data-book-panel hidden>
+        <p class="st-book__empty" data-book-empty>{t.empty}</p>
+        <ul class="st-book__list" data-book-list></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .st {
+    /* the height of the game: rose and controls on the left, the scene with its caption on the right; the plate
+       with the book under it fits one screen */
+    --st-h: clamp(28rem, calc(100svh - 17rem), 40rem);
+    --st-rose: min(calc(var(--st-h) - 6.75rem), 31rem);
+    --st-btn-h: 2.875rem;
+    padding-block: var(--section-y);
+  }
+  /* the title on one line, the lead under it, both on the left */
+  .st__head {
+    display: grid;
+    justify-items: start;
+    gap: 0.9rem;
+    margin-bottom: clamp(1.75rem, 3.5vw, 2.75rem);
+  }
+  .st__lead {
+    color: var(--ink-2);
+    max-width: 46rem;
+    text-wrap: pretty;
+  }
+
+  /* the plate: faceted, the gold edge a layer under the body */
+  .st__plate {
+    --k: 18px;
+    position: relative;
+    isolation: isolate;
+    padding: clamp(1rem, 2.2vw, 2rem);
+  }
+  .st__plate::before,
+  .st__plate::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .st__plate::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.42), rgb(138 108 58 / 0.14) 45%, rgb(246 229 184 / 0.3));
+  }
+  .st__plate::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(36% 60% at 18% 46%, rgb(127 196 236 / 0.1), transparent 72%),
+      radial-gradient(30% 40% at 18% 50%, rgb(194 180 234 / 0.08), transparent 70%),
+      linear-gradient(172deg, #0f1b2e, #060b16);
+  }
+
+  .st__game {
+    display: grid;
+    grid-template-columns: var(--st-rose) minmax(0, 1fr);
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: stretch;
+  }
+
+  /* ── the rose of runes round the crystal ─────────────────────────────────── */
+  .st__bench {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1rem;
+    min-width: 0;
+  }
+  .st-rose {
+    position: relative;
+    width: var(--st-rose);
+    aspect-ratio: 1;
+    container-type: inline-size;
+  }
+  .st-dial {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .st-dial__ring {
+    fill: none;
+    stroke: var(--gold-line);
+    stroke-width: 1;
+  }
+  .st-dial__inner {
+    fill: none;
+    stroke: var(--gold-faint);
+    stroke-width: 1;
+    stroke-dasharray: 1 7;
+  }
+  .st-dial__fam {
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    opacity: 0.55;
+  }
+  .st-dial__fam--draw {
+    stroke: var(--azure);
+  }
+  .st-dial__fam--bonds {
+    stroke: var(--ochre);
+  }
+  .st-dial__fam--qualities {
+    stroke: var(--crystal);
+  }
+  .st-dial__gap {
+    fill: var(--gold);
+    opacity: 0.6;
+  }
+  .st-dial__name {
+    font-family: var(--font-caps);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    fill: var(--gold);
+  }
+
+  /* a rune: a small faceted plate, its gold edge a layer under the night-blue body, the rune and its name */
+  .st-rune {
+    --k: 9px;
+    --tint: var(--azure);
+    position: absolute;
+    width: 13%;
+    height: 14%;
+    overflow: hidden;
+    translate: -50% -50%;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.9cqw;
+    padding: 0;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.36), rgb(138 108 58 / 0.14) 50%, rgb(246 229 184 / 0.26));
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+    transition:
+      background 0.35s,
+      opacity 0.35s,
+      scale 0.35s var(--ease-out);
+  }
+  .st-rune--bonds {
+    --tint: var(--ochre);
+  }
+  .st-rune--qualities {
+    --tint: var(--crystal);
+  }
+  .st-rune::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(60% 50% at 50% 40%, color-mix(in srgb, var(--tint) 16%, transparent), transparent 80%),
+      linear-gradient(170deg, #14213a, #0a111f);
+    transition: background 0.35s;
+  }
+  .st-rune__glyph {
+    flex: none;
+    height: 7.6cqw;
+    width: auto;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .st-rune__name {
+    font-size: clamp(0.6rem, 2.3cqw, 0.74rem);
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+    transition: color 0.3s;
+  }
+  .st :global(.rune__axis),
+  .st :global(.rune__marks) {
+    fill: none;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .st-rune :global(.rune__axis),
+  .st-rune :global(.rune__marks) {
+    stroke: var(--ink-1);
+    transition: stroke 0.3s;
+  }
+  .st-rune :global(.rune__axis) {
+    stroke-opacity: 0.55;
+  }
+  .st-rune:hover,
+  .st-rune:focus-visible {
+    outline: none;
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.8), rgb(138 108 58 / 0.3) 50%, rgb(246 229 184 / 0.6));
+    scale: 1.06;
+  }
+  .st-rune:hover .st-rune__name,
+  .st-rune:focus-visible .st-rune__name {
+    color: var(--ink-1);
+  }
+  /* set in the stave: bright gold edge, the rune lit in its family's tint */
+  .st-rune[aria-pressed='true'] {
+    background: linear-gradient(160deg, #faebc2, rgb(220 189 126 / 0.75) 50%, #f6e5b8);
+  }
+  .st-rune[aria-pressed='true']::before {
+    background:
+      radial-gradient(70% 60% at 50% 42%, color-mix(in srgb, var(--tint) 34%, transparent), transparent 80%),
+      linear-gradient(170deg, #1b2c4a, #0d1628);
+  }
+  .st-rune[aria-pressed='true'] :global(.rune__axis),
+  .st-rune[aria-pressed='true'] :global(.rune__marks) {
+    stroke: var(--gold-hi);
+    stroke-opacity: 1;
+  }
+  .st-rune[aria-pressed='true'] .st-rune__name {
+    color: var(--gold-hi);
+  }
+  .st.is-full .st-rune[aria-pressed='false'] {
+    opacity: 0.42;
+  }
+  .st-rune.is-dragging {
+    opacity: 0.3;
+  }
+
+  /* the crystal in its mount, at the centre of the rose */
+  .st-frame {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    height: 56%;
+    aspect-ratio: 102 / 300;
+    translate: -50% -50%;
+  }
+  .st-frame__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .st-mount__body {
+    fill: #0b1424;
+  }
+  .st-mount__edge {
+    fill: none;
+    stroke: url(#st-gilt);
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+  }
+  .st-mount__fine {
+    fill: none;
+    stroke: #dcbd7e;
+    stroke-opacity: 0.45;
+    stroke-width: 0.6;
+  }
+  .st-mount__clamp,
+  .st-mount__rivets {
+    fill: url(#st-gilt);
+  }
+  .st-glass {
+    fill: url(#st-glass);
+    transition: opacity 0.6s;
+  }
+  .st-glass__edge {
+    fill: none;
+    stroke: #e8e1ff;
+    stroke-opacity: 0.55;
+    stroke-width: 0.8;
+  }
+  .st-facets {
+    fill: none;
+    stroke: #ffffff;
+    stroke-opacity: 0.14;
+    stroke-width: 0.7;
+  }
+  .st-sheen {
+    animation: st-sheen 7s ease-in-out infinite;
+  }
+  @keyframes st-sheen {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    50% {
+      transform: translateX(80px);
+    }
+  }
+  .st-axis-wait {
+    fill: none;
+    stroke: #eef0ee;
+    stroke-opacity: 0.28;
+    stroke-width: 1;
+    stroke-dasharray: 3 5;
+    transition: opacity 0.4s;
+  }
+  .st-frame.is-set .st-axis-wait {
+    opacity: 0;
+  }
+  .st-stave :global(.rune__axis),
+  .st-stave :global(.rune__marks) {
+    stroke: #f4f6ff;
+    stroke-width: 2.6;
+  }
+  .st-stave {
+    filter: drop-shadow(0 0 2.5px rgb(159 214 246 / 0.85));
+    transition: opacity 0.5s;
+  }
+  .st-frame.is-lit .st-stave :global(.rune__axis),
+  .st-frame.is-lit .st-stave :global(.rune__marks) {
+    stroke: #fff6dc;
+  }
+  .st-frame.is-lit .st-stave {
+    filter: drop-shadow(0 0 4px rgb(246 229 184 / 0.95));
+  }
+  .st-travel {
+    fill: none;
+    stroke: #fff4d8;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+    stroke-dasharray: 0.16 1.4;
+    stroke-dashoffset: 0.16;
+    opacity: 0;
+    filter: drop-shadow(0 0 3px rgb(246 229 184 / 0.95));
+  }
+  .st-cracks path {
+    fill: none;
+    stroke: #ffffff;
+    stroke-opacity: 0.85;
+    stroke-width: 0.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.6));
+  }
+  /* spent: the glass clouds over, the stave goes dim */
+  .st-frame.is-spent .st-glass {
+    opacity: 0.35;
+  }
+  .st-frame.is-spent .st-stave {
+    opacity: 0.35;
+  }
+  /* dead calm: your own crystal goes dark with the rest */
+  .st-frame.is-dark .st-stave {
+    opacity: 0.18;
+    filter: none;
+  }
+  .st-frame.is-dark .st-glass {
+    opacity: 0.4;
+  }
+
+  /* what and how, beside each rune of the stave */
+  .st-frame__labels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .st-frame__labels :global(.st-lab) {
+    position: absolute;
+    translate: 0 -50%;
+    white-space: nowrap;
+    line-height: 1.15;
+  }
+  .st-frame__labels :global(.st-lab--role) {
+    right: calc(100% + 0.55rem);
+    font-size: clamp(0.56rem, 2cqw, 0.66rem);
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+    text-align: right;
+  }
+  .st-frame__labels :global(.st-lab--rune) {
+    left: calc(100% + 0.55rem);
+    display: grid;
+    font-size: clamp(0.62rem, 2.4cqw, 0.8rem);
+    color: var(--ink-3);
+  }
+  .st-frame__labels :global(.st-lab--rune b) {
+    font-weight: 500;
+    color: var(--ink-1);
+  }
+
+  /* ── controls under the rose: one row of buttons of one height ──── */
+  .st-ctrl {
+    position: relative;
+    align-self: end;
+    display: grid;
+    gap: 0.85rem;
+    min-width: 0;
+  }
+  .st-ctrl__btns {
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  /* a faceted button: the gold edge is the button itself, the night-blue body a layer on top of it */
+  .st-btn {
+    --k: 9px;
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    height: var(--st-btn-h);
+    padding: 0 1.05rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.5), rgb(138 108 58 / 0.22) 50%, rgb(246 229 184 / 0.4));
+    color: var(--gold-hi);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition:
+      background var(--dur-2),
+      opacity var(--dur-2),
+      filter var(--dur-2);
+  }
+  .st-btn::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(172deg, #13203a, #080f1d);
+  }
+  .st-btn:disabled {
+    opacity: 0.34;
+    cursor: default;
+  }
+  .st-btn:not(:disabled):hover,
+  .st-btn:focus-visible,
+  .st-btn[aria-expanded='true'] {
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.9), rgb(138 108 58 / 0.45) 50%, rgb(246 229 184 / 0.7));
+    outline: none;
+  }
+  /* the hints button also shows an open state: its keyboard focus gets a solid edge and a lifted face */
+  .st-btn[aria-expanded]:focus-visible {
+    background: var(--gold-hi);
+  }
+  .st-btn[aria-expanded]:focus-visible::before {
+    background: linear-gradient(172deg, #1d2c4a, #0e182b);
+  }
+  .st-btn--icon {
+    width: var(--st-btn-h);
+    padding: 0;
+  }
+  .st-btn__ico {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    overflow: visible;
+  }
+  .st-btn__ico path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .st-btn__ico circle {
+    fill: currentColor;
+  }
+  .st-btn__ico--crystal {
+    width: 0.72rem;
+  }
+  .st-btn__ico--crystal path {
+    stroke-width: 1.3;
+  }
+  .st-btn__ico--crystal path + path {
+    stroke-opacity: 0.55;
+  }
+  /* a spent crystal: the button asks for a new one */
+  .st.is-spent .st-btn--refit:not(:disabled) {
+    animation: st-ready 2.2s ease-in-out infinite;
+  }
+  /* Strike: the primary action, solid gold, the widest of the row */
+  .st-btn--strike {
+    --k: 10px;
+    justify-content: center;
+    background:
+      radial-gradient(80% 120% at 30% 0%, rgb(255 250 225 / 0.5), transparent 60%),
+      linear-gradient(170deg, #f3e2b2, #a88c52 55%, #dcbf82);
+    color: #17130a;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: var(--tracking-caps);
+  }
+  .st-btn--strike::before {
+    display: none;
+  }
+  .st-btn--strike:disabled {
+    opacity: 0.3;
+    filter: saturate(0.4);
+  }
+  .st-btn--strike:not(:disabled):hover,
+  .st-btn--strike:focus-visible {
+    background:
+      radial-gradient(80% 120% at 30% 0%, rgb(255 250 225 / 0.6), transparent 60%),
+      linear-gradient(170deg, #f8ebc4, #b89a5c 55%, #e6cb90);
+    filter: brightness(1.06) drop-shadow(0 0 12px rgb(246 229 184 / 0.45));
+  }
+  .st.is-ready .st-btn--strike:not(:disabled) {
+    animation: st-ready 2.2s ease-in-out infinite;
+  }
+  @keyframes st-ready {
+    50% {
+      filter: brightness(1.1) drop-shadow(0 0 14px rgb(246 229 184 / 0.5));
+    }
+  }
+
+  /* the hints: a small faceted card over the controls */
+  .st-tip {
+    --k: 14px;
+    position: absolute;
+    z-index: 6;
+    left: 0;
+    bottom: calc(100% + 0.75rem);
+    width: min(26rem, 100%);
+    isolation: isolate;
+    padding: 1.15rem 1.35rem 1.25rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.7), rgb(138 108 58 / 0.3) 50%, rgb(246 229 184 / 0.55));
+    filter: drop-shadow(0 18px 30px rgb(2 6 14 / 0.6));
+  }
+  .st-tip[hidden] {
+    display: none;
+  }
+  .st-tip:focus {
+    outline: none;
+  }
+  .st-tip::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(70% 60% at 15% 0%, rgb(127 196 236 / 0.1), transparent 70%),
+      linear-gradient(172deg, #14223c, #080f1d);
+  }
+  .st-tip__title {
+    padding-right: 2rem;
+    font-size: 1.35rem;
+    line-height: 1.1;
+    color: var(--ink-1);
+  }
+  /* the slides share one cell, so the card keeps the height of the tallest */
+  .st-tip__slides {
+    display: grid;
+  }
+  .st-tip__slide {
+    grid-area: 1 / 1;
+    display: grid;
+    align-content: start;
+    gap: 0.85rem;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateX(10px);
+    transition:
+      opacity 0.3s var(--ease-out),
+      transform 0.3s var(--ease-out),
+      visibility 0s 0.3s;
+  }
+  .st-tip__slide.is-on {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.35s var(--ease-out) 0.05s,
+      transform 0.35s var(--ease-out) 0.05s;
+  }
+  /* reading order: three places in a stave, one line each */
+  .st-tip__steps {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .st-tip__steps li {
+    display: grid;
+    grid-template-columns: 1.7rem 4.8rem 1fr;
+    align-items: center;
+    font-size: 0.88rem;
+    color: var(--ink-1);
+  }
+  .st-tip__steps b {
+    font-weight: 500;
+    font-size: 0.72rem;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .st-tip__pip {
+    display: inline-grid;
+    place-items: center;
+    width: 0.55rem;
+    height: 0.55rem;
+    background: var(--gold);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+  .st-tip__note {
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  /* nudges: one column, one idea per line, under the order */
+  .st-tip__sub {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--gold-faint);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .st-tip__list {
+    display: grid;
+    gap: 0.45rem;
+    margin: -0.35rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .st-tip__list li {
+    position: relative;
+    padding-left: 1rem;
+    font-size: 0.88rem;
+    line-height: 1.4;
+    color: var(--ink-1);
+  }
+  .st-tip__list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.52em;
+    width: 5px;
+    height: 5px;
+    transform: rotate(45deg);
+    background: var(--gold);
+  }
+  /* examples: the runes drawn small, then the stave */
+  .st-tip__ex {
+    display: grid;
+    gap: 0.7rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .st-tip__ex li {
+    display: grid;
+    grid-template-columns: 4.2rem 1fr;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .st-tip__glyphs {
+    display: flex;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.35rem 0;
+    border: 1px solid var(--gold-faint);
+  }
+  .st-tip__glyphs svg {
+    width: 1.1rem;
+    height: 2rem;
+  }
+  .st-tip__glyphs path {
+    fill: none;
+    stroke: var(--gold-hi);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .st-tip__ex-body {
+    display: grid;
+    gap: 0.1rem;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .st-tip__ex-body b {
+    font-weight: 500;
+    font-size: 0.9rem;
+    color: var(--ink-1);
+  }
+  .st-tip__ex-runes {
+    font-size: 0.68rem;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  /* slide marks: small diamonds, the current one filled */
+  .st-tip__nav {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 1rem;
+  }
+  .st-tip__arrow {
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    color: var(--gold);
+    transition: color var(--dur-2);
+  }
+  .st-tip__arrow svg {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+  .st-tip__arrow path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .st-tip__arrow:hover,
+  .st-tip__arrow:focus-visible {
+    color: var(--gold-hi);
+  }
+  .st-tip__arrow:focus-visible {
+    outline: 1px solid var(--gold-line);
+  }
+  .st-tip__dot {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .st-tip__dot::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    transform: rotate(45deg);
+    border: 1px solid var(--gold);
+    transition:
+      background var(--dur-2),
+      transform var(--dur-2);
+  }
+  .st-tip__dot[aria-pressed='true']::before {
+    background: var(--gold);
+    transform: rotate(45deg) scale(1.2);
+  }
+  .st-tip__dot:hover::before,
+  .st-tip__dot:focus-visible::before {
+    background: var(--gold-line);
+  }
+  .st-tip__dot:focus-visible {
+    outline: 1px solid var(--gold-line);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .st-tip__slide,
+    .st-tip__slide.is-on {
+      transform: none;
+      transition: none;
+    }
+  }
+  .st-tip__close {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    color: var(--gold);
+    transition: color var(--dur-2);
+  }
+  .st-tip__close svg {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  .st-tip__close path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .st-tip__close:hover,
+  .st-tip__close:focus-visible {
+    color: var(--gold-hi);
+    outline: 1px solid var(--gold-line);
+    outline-offset: 0;
+  }
+
+  /* the rune that follows the pointer while dragging, or flies to the crystal */
+  :global(.st-ghost) {
+    position: fixed;
+    z-index: 200;
+    pointer-events: none;
+    width: 2.6rem;
+    height: 4.8rem;
+    filter: drop-shadow(0 0 6px rgb(159 214 246 / 0.8));
+  }
+  :global(.st-ghost svg) {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  :global(.st-ghost path) {
+    fill: none;
+    stroke: #f4f6ff;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ── the scene, and what happened written under it, in one faceted panel ──────────────────────── */
+  .st-stage {
+    --k: 16px;
+    position: relative;
+    isolation: isolate;
+    height: var(--st-h);
+    padding: 1px;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.55), rgb(138 108 58 / 0.2) 45%, rgb(246 229 184 / 0.4));
+  }
+  .st-stage__body {
+    --kk: calc(var(--k) - 0.4px);
+    height: 100%;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(172deg, #0f1b2e, #070d18);
+  }
+  .st-scene {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    background: #091a31;
+  }
+  .st-cap {
+    display: grid;
+    grid-template-columns: 2.1rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1.15rem;
+    min-height: 11.25rem;
+    padding: 1.05rem 1.6rem 1.15rem 1.35rem;
+    border-top: 1px solid var(--gold-line);
+    background: radial-gradient(60% 120% at 0% 0%, rgb(127 196 236 / 0.06), transparent 70%);
+  }
+  .st-cap [hidden] {
+    display: none;
+  }
+  .st-cap__sign {
+    display: flex;
+    justify-content: center;
+    padding-top: 0.2rem;
+  }
+  .st-cap__sign :global(svg) {
+    width: 1.55rem;
+    height: auto;
+    max-height: 4.6rem;
+    overflow: visible;
+    filter: drop-shadow(0 0 3px rgb(159 214 246 / 0.7));
+  }
+  .st-cap__sign :global(path) {
+    stroke: #f4f6ff;
+  }
+  .st-cap.is-fail .st-cap__sign :global(svg) {
+    filter: drop-shadow(0 0 3px rgb(242 160 120 / 0.75));
+  }
+  .st-cap.is-fail .st-cap__sign :global(path) {
+    stroke: #f6dccd;
+  }
+  /* before anything is struck: one quiet line across the whole width */
+  .st-cap.is-idle {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
+  .st-cap.is-idle .st-cap__sign {
+    display: none;
+  }
+  .st-cap.is-idle .st-cap__text {
+    margin: 0;
+    color: var(--ink-3);
+  }
+  .st-cap__body {
+    min-width: 0;
+  }
+  .st-cap__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 1.1rem;
+  }
+  .st-cap__name {
+    font-size: clamp(1.4rem, 1.15rem + 0.6vw, 1.8rem);
+    line-height: 1.05;
+    color: var(--ink-1);
+    text-wrap: balance;
+  }
+  .st-cap__name.is-generic {
+    font-size: clamp(1.2rem, 1.05rem + 0.4vw, 1.45rem);
+  }
+  .st-cap.is-fail .st-cap__name {
+    color: #f2d2c0;
+  }
+  .st-cap__runes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.8rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .st-cap__runes :global(.st-cap__badge) {
+    padding: 0.2rem 0.5rem;
+    letter-spacing: 0.12em;
+    color: #17130a;
+    background: linear-gradient(170deg, #f3e2b2, #c9a764);
+    border-radius: 2px;
+  }
+  .st-cap__runes :global(.st-cap__badge--secret) {
+    color: #120e22;
+    background: linear-gradient(170deg, #e7defd, #b4a4e6);
+  }
+  .st-cap__text {
+    max-width: 60rem;
+    margin-top: 0.55rem;
+    font-size: clamp(0.86rem, 0.82rem + 0.12vw, 0.94rem);
+    line-height: 1.55;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+
+  /* ── the book of staves ──────────────────────────────────────────────────── */
+  .st-book {
+    margin-top: clamp(1rem, 2vw, 1.5rem);
+    padding-top: clamp(0.85rem, 1.6vw, 1.15rem);
+    border-top: 1px solid var(--gold-faint);
+  }
+  .st-book__toggle {
+    --k: 9px;
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 46px;
+    padding: 0.55rem 1rem 0.55rem 1.15rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gold-line);
+    color: var(--ink-1);
+    font-size: 0.92rem;
+    transition: background 0.4s;
+  }
+  .st-book__toggle::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(172deg, #13203a, #080f1d);
+  }
+  .st-book__toggle:hover,
+  .st-book__toggle:focus-visible,
+  .st-book__toggle[aria-expanded='true'] {
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.7), rgb(138 108 58 / 0.3) 50%, rgb(246 229 184 / 0.5));
+    outline: none;
+  }
+  /* the keyboard's focus: a solid edge and a lifted face, so it never looks like the open book */
+  .st-book__toggle:focus-visible {
+    background: var(--gold-hi);
+  }
+  .st-book__toggle:focus-visible::before {
+    background: linear-gradient(172deg, #1d2c4a, #0e182b);
+  }
+  .st-book__count {
+    color: var(--gold);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .st-book__chev {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.4s var(--ease-out);
+  }
+  .st-book__chev path {
+    fill: none;
+    stroke: var(--gold-hi);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .st-book__toggle[aria-expanded='true'] .st-book__chev {
+    transform: rotate(180deg);
+  }
+  .st-book__panel {
+    overflow: hidden;
+  }
+  .st-book__empty {
+    padding-top: 1rem;
+    color: var(--ink-3);
+    font-size: 0.9rem;
+  }
+  .st-book__empty[hidden] {
+    display: none;
+  }
+  .st-book__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 0.7rem;
+    list-style: none;
+    margin: 0;
+    padding: 1rem 0 0;
+  }
+  .st-book__list :global(li) {
+    display: flex;
+  }
+  .st-book__list :global(.st-entry) {
+    --k: 10px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.9rem;
+    width: 100%;
+    min-height: 4.75rem;
+    padding: 0.6rem 1rem 0.6rem 0.85rem;
+    text-align: left;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gold-line);
+    transition: background 0.4s;
+  }
+  .st-book__list :global(.st-entry::before) {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(172deg, #13203a, #080f1d);
+  }
+  .st-book__list :global(.st-entry.is-secret::before) {
+    background:
+      radial-gradient(60% 90% at 10% 50%, rgb(194 180 234 / 0.14), transparent 70%),
+      linear-gradient(172deg, #161c3a, #0a0d1f);
+  }
+  .st-book__list :global(.st-entry:hover),
+  .st-book__list :global(.st-entry:focus-visible) {
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.75), rgb(138 108 58 / 0.3) 50%, rgb(246 229 184 / 0.55));
+    outline: none;
+  }
+  .st-book__list :global(.st-sign) {
+    width: 1.5rem;
+    height: 3.4rem;
+    overflow: visible;
+    filter: drop-shadow(0 0 2px rgb(159 214 246 / 0.6));
+  }
+  .st-book__list :global(.st-sign path) {
+    stroke: #f4f6ff;
+  }
+  .st-book__list :global(.st-entry__text) {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+  .st-book__list :global(.st-entry__text b) {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.2rem;
+    line-height: 1.1;
+    color: var(--ink-1);
+  }
+  .st-book__list :global(.st-entry__text span) {
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .st-book__list :global(.st-entry.is-secret .st-entry__text span) {
+    color: var(--crystal);
+  }
+
+  /* paused while offscreen */
+  .st.is-off :global(*) {
+    animation-play-state: paused !important;
+  }
+
+  /* narrower screens: a smaller rose; below 860px the scene on top with the writing under it, the rose below */
+  @media (max-width: 1100px) {
+    .st {
+      --st-rose: min(calc(var(--st-h) - 6.75rem), 26rem);
+    }
+  }
+  /* phones: the rose across the width, the buttons right under it, then the scene (its whole 16:10 picture) and
+     what happened written under it; the hints are a sheet on the bottom of the screen */
+  @media (max-width: 860px) {
+    .st {
+      --st-rose: min(calc(100vw - 2 * var(--gutter) - 1.5rem - 2px), 26rem);
+    }
+    .st__plate {
+      padding: 0.75rem;
+    }
+    .st__game {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      gap: 0.9rem;
+    }
+    .st-stage {
+      width: 100%;
+      height: auto;
+    }
+    .st-stage__body {
+      height: auto;
+      grid-template-rows: auto auto;
+    }
+    .st-scene {
+      aspect-ratio: 16 / 10;
+    }
+    .st-cap {
+      grid-template-columns: 1.5rem minmax(0, 1fr);
+      gap: 0.85rem;
+      min-height: 0;
+      padding: 0.9rem 1rem 1.05rem 0.85rem;
+    }
+    .st-cap.is-idle {
+      padding-block: 0.85rem;
+    }
+    .st-cap__name {
+      font-size: 1.45rem;
+    }
+    .st-cap__name.is-generic {
+      font-size: 1.25rem;
+    }
+    .st-cap__text {
+      font-size: 0.92rem;
+    }
+    .st-cap__sign :global(svg) {
+      width: 1.2rem;
+      max-height: 3.6rem;
+    }
+    .st__bench {
+      width: var(--st-rose);
+      gap: 0.9rem;
+    }
+    /* bigger plates for a finger: at least 44px on a 375px screen */
+    .st-rune {
+      --k: 10px;
+      width: 15%;
+      height: 15.5%;
+      gap: 1.1cqw;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .st-rune__glyph {
+      height: 8.6cqw;
+    }
+    .st-rune__name {
+      font-size: clamp(0.66rem, 2.9cqw, 0.78rem);
+    }
+    .st-ctrl__btns {
+      grid-template-columns: auto auto minmax(0, 1fr);
+    }
+    .st-btn {
+      padding: 0 0.8rem;
+      letter-spacing: 0.1em;
+    }
+    .st-btn--icon {
+      padding: 0;
+    }
+    .st-btn--strike {
+      grid-column: 1 / -1;
+    }
+    /* the hints: a sheet on the bottom of the screen, never taller than the screen under the header */
+    .st-tip {
+      position: fixed;
+      z-index: 90;
+      left: max(0.75rem, env(safe-area-inset-left));
+      right: max(0.75rem, env(safe-area-inset-right));
+      bottom: max(0.75rem, env(safe-area-inset-bottom));
+      width: auto;
+      max-width: 30rem;
+      max-height: calc(100svh - var(--header-h, 76px) - 1.5rem);
+      margin-inline: auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 1rem 1.1rem 0.9rem;
+    }
+    .st-tip__close {
+      top: 0.45rem;
+      right: 0.45rem;
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .st-tip__title {
+      padding-right: 2.6rem;
+    }
+    .st-tip__steps li {
+      grid-template-columns: 1.4rem 4.6rem 1fr;
+    }
+    .st-tip__list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .st-tip__ex li {
+      grid-template-columns: 3.6rem minmax(0, 1fr);
+      gap: 0.65rem;
+    }
+    .st-tip__nav {
+      margin-top: 0.6rem;
+    }
+    .st-tip__arrow,
+    .st-tip__dot {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .st-dial__name {
+      font-size: 14px;
+    }
+    .st-frame__labels :global(.st-lab--role) {
+      max-width: 3.2rem;
+      white-space: normal;
+      letter-spacing: 0.1em;
+    }
+    .st-book__toggle {
+      width: 100%;
+    }
+    .st-book__count {
+      margin-left: auto;
+    }
+    .st-book__list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* a touch screen keeps :hover on the last rune tapped: only the runes set in the stave stay lit */
+  @media (hover: none) {
+    .st-rune:not([aria-pressed='true']):hover {
+      background: linear-gradient(160deg, rgb(246 229 184 / 0.36), rgb(138 108 58 / 0.14) 50%, rgb(246 229 184 / 0.26));
+      scale: 1;
+    }
+    .st-rune:not([aria-pressed='true']):hover .st-rune__name {
+      color: var(--ink-2);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .st-sheen,
+    .st.is-ready .st-btn--strike:not(:disabled),
+    .st.is-spent .st-btn--refit:not(:disabled) {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { initStaves } from '~/scripts/world/altessa-staves';
+  document.querySelectorAll<HTMLElement>('[data-staves]').forEach(initStaves);
+</script>

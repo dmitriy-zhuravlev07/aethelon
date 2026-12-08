@@ -1,0 +1,429 @@
+---
+import { Picture } from 'astro:assets';
+import { t, url, worldName, type Locale } from '~/i18n';
+import { worlds } from '~/data/worlds';
+import MagicCircle from './MagicCircle.astro';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const d = t(lang);
+const letters = [...d.hero.title];
+---
+
+<section class="hero" data-hero data-section={d.hero.title} aria-label={d.hero.title}>
+  <div class="hero__stage">
+    <MagicCircle />
+
+    <h1 class="hero__word display" aria-label={d.hero.title}>
+      {
+        letters.map((ch) => (
+          <span class="hero__ch" aria-hidden="true">
+            <span class="hero__chi">{ch}</span>
+          </span>
+        ))
+      }
+    </h1>
+
+    <div class="hero__halo" aria-hidden="true"></div>
+    <div class="hero__core" aria-hidden="true"></div>
+
+    <div class="hero__sphere" aria-hidden="true">
+      <canvas class="hero__gl"></canvas>
+      <svg class="hero__cracks" viewBox="-1 -1 2 2"></svg>
+    </div>
+
+    <canvas class="hero__fx" aria-hidden="true"></canvas>
+
+    <nav class="hero__shards" aria-label={d.nav.worlds}>
+      {
+        worlds.map((w) => (
+          <a
+            class="shard"
+            href={url(lang, w.slug)}
+            data-accent={w.accent}
+            data-cursor-color={w.accent}
+            style={`--c:${w.accent}; --deep:${w.deep}`}
+            tabindex="-1"
+          >
+            <span class="shard__front" aria-hidden="true">
+              <canvas class="shard__slice" />
+              <svg class="shard__edge">
+                <polygon points="" />
+              </svg>
+            </span>
+            <span class="shard__back">
+              <span class="shard__crystal">
+                <span class="shard__img">
+                  <Picture
+                    src={w.image}
+                    alt=""
+                    formats={['avif', 'webp']}
+                    fallbackFormat="webp"
+                    quality={88}
+                    widths={[640, 1024, 1536]}
+                    sizes="(max-width: 720px) 60vw, 52vw"
+                    loading="eager"
+                    style={`object-position:${w.focus}`}
+                  />
+                </span>
+                <span class="shard__sheen" aria-hidden="true" />
+                <span class="shard__shade" aria-hidden="true" />
+              </span>
+              <svg class="shard__bezel" aria-hidden="true">
+                <defs>
+                  <linearGradient id={`bezel-${w.slug}`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#fbe7b5" stop-opacity="0.95" />
+                    <stop offset="0.45" stop-color="#d7b26c" stop-opacity="0.55" />
+                    <stop offset="1" stop-color="#8c6f3e" stop-opacity="0.8" />
+                  </linearGradient>
+                </defs>
+                <polygon class="bezel-outer" points="" stroke={`url(#bezel-${w.slug})`} />
+                <polygon class="bezel-inner" points="" />
+                <path class="bezel-facet" d="" />
+              </svg>
+              <span class="shard__label">
+                <span class="shard__name display">{worldName(lang, w.slug)}</span>
+                <span class="shard__will label">{d.worlds[w.slug].will}</span>
+              </span>
+            </span>
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="hero__hint" aria-hidden="true">
+      <span class="label">{d.hero.scroll}</span>
+      <i></i>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    height: 220vh;
+  }
+  :global(.reduced) .hero {
+    height: 100svh;
+  }
+  .hero__stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+    perspective: 1600px;
+    perspective-origin: 50% 55%;
+  }
+  .hero :global(.mcircle) {
+    z-index: 0;
+  }
+
+  /* Word */
+  .hero__word {
+    position: absolute;
+    left: 50%;
+    top: 27%;
+    translate: -50% -55%;
+    margin: 0;
+    font-size: min(22vw, 46vh);
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    display: flex;
+    user-select: none;
+    /* the title sits behind the sphere: its upper rim crosses the letters */
+    z-index: 1;
+  }
+  :global(.pl-wait:not(.reduced)) .hero__chi {
+    opacity: 0;
+  }
+  .hero__ch {
+    display: inline-block;
+    will-change: transform;
+  }
+  .hero__chi {
+    display: inline-block;
+    background: linear-gradient(180deg, #fbf3e2 15%, #e9d6ae 55%, #a98a55 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Sphere */
+  .hero__halo {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgb(246 223 168 / 0.14) 0%,
+      rgb(246 223 168 / 0.05) 30%,
+      rgb(120 140 230 / 0.04) 46%,
+      transparent 66%
+    );
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+  }
+  .hero__sphere {
+    position: absolute;
+    z-index: 3;
+    opacity: 0;
+    will-change: transform;
+  }
+  .hero__gl,
+  .hero__cracks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .hero__cracks {
+    overflow: visible;
+    opacity: 0;
+    filter: drop-shadow(0 0 3px rgb(255 246 226 / 0.95)) drop-shadow(0 0 12px rgb(246 223 168 / 0.6));
+  }
+  .hero__cracks :global(.crack) {
+    fill: none;
+    stroke: #fff8e8;
+    stroke-width: var(--sw, 0.005);
+    stroke-linejoin: miter;
+    stroke-linecap: round;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  .hero__cracks :global(.crack--branch) {
+    stroke-width: var(--sw-b, 0.003);
+    opacity: 0.75;
+  }
+  .hero__core {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, rgb(255 246 226 / 0.85) 16%, rgb(246 223 168 / 0.3) 40%, transparent 70%);
+    mix-blend-mode: screen;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+  }
+  .hero__fx {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 7;
+  }
+
+  /* Shards: real 3D cards. Front = piece of the sphere, back = the world. */
+  .hero__shards {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    transform-style: preserve-3d;
+  }
+  .shard {
+    --lab: 0;
+    position: absolute;
+    left: 0;
+    top: 0;
+    visibility: hidden;
+    transform-style: preserve-3d;
+    will-change: transform;
+    outline: none;
+  }
+  :global(.hero.is-ready) .shard {
+    pointer-events: auto;
+  }
+  .shard__front,
+  .shard__back {
+    position: absolute;
+    inset: 0;
+    display: block;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .shard__back {
+    transform: rotateY(180deg);
+  }
+  .shard__crystal {
+    position: absolute;
+    inset: 0;
+    display: block;
+    transition: filter var(--dur-3) var(--ease-out);
+  }
+  :global(.hero.is-hovering) .shard:not(:hover):not(:focus-visible) .shard__crystal {
+    filter: brightness(0.5) saturate(0.65);
+  }
+  :global(.hero.is-hovering) .shard:not(:hover):not(:focus-visible) .shard__label {
+    opacity: 0.45;
+  }
+  .shard__slice {
+    position: absolute;
+    max-width: none;
+  }
+  .shard__edge,
+  .shard__bezel {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .shard__edge polygon {
+    fill: none;
+    stroke: #fff4dc;
+    stroke-width: 2.5px;
+    stroke-opacity: var(--edge, 0);
+  }
+  .shard__img {
+    position: absolute;
+    inset: -6%;
+    display: block;
+    will-change: transform;
+  }
+  .shard__img :global(picture),
+  .shard__img :global(img) {
+    width: 100%;
+    height: 100%;
+  }
+  .shard__img :global(img) {
+    object-fit: cover;
+  }
+  .shard__sheen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 30%,
+      rgb(255 248 230 / 0.16) 45%,
+      rgb(255 248 230 / 0.04) 52%,
+      transparent 62%
+    );
+    background-size: 260% 100%;
+    background-position: var(--sheen, 80%) 0;
+    mix-blend-mode: screen;
+    pointer-events: none;
+  }
+  .shard__shade {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 0%, color-mix(in oklab, var(--c) 16%, transparent), transparent 55%),
+      linear-gradient(180deg, transparent 60%, rgb(4 5 11 / 0.45));
+    pointer-events: none;
+  }
+  .bezel-outer {
+    fill: none;
+    stroke-width: 1.5px;
+    transition: stroke-width var(--dur-3);
+  }
+  .shard:hover .bezel-outer,
+  .shard:focus-visible .bezel-outer {
+    stroke-width: 2.5px;
+  }
+  .bezel-inner {
+    fill: none;
+    stroke: var(--gold);
+    stroke-opacity: 0.3;
+    stroke-width: 1px;
+  }
+  .bezel-facet {
+    fill: none;
+    stroke: rgb(255 248 230 / 0.2);
+    stroke-width: 1px;
+  }
+
+  /* label under the crystal, on the dark: always readable */
+  .shard__label {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 0.9rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    transform: translateX(-50%) translateY(calc((1 - var(--lab)) * 10px));
+    opacity: var(--lab);
+    pointer-events: none;
+    transition: opacity var(--dur-3);
+  }
+  .shard__name {
+    font-size: clamp(1.45rem, 1rem + 0.9vw, 2.05rem);
+    line-height: 1;
+    color: var(--ink-1);
+    transition: color var(--dur-2);
+  }
+  .shard__will {
+    font-size: 0.68rem;
+    color: var(--c);
+    letter-spacing: 0.22em;
+  }
+  .shard:hover .shard__name,
+  .shard:focus-visible .shard__name {
+    color: #fff;
+  }
+
+  .hero__hint {
+    position: absolute;
+    left: 50%;
+    bottom: 2.4rem;
+    translate: -50% 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+    color: var(--gold);
+    z-index: 9;
+    opacity: 0;
+  }
+  .hero__hint i {
+    width: 1px;
+    height: 44px;
+    background: linear-gradient(var(--gold), transparent);
+    transform-origin: top;
+    animation: hint 2.4s var(--ease-in-out) infinite;
+  }
+  @keyframes hint {
+    0% {
+      transform: scaleY(0);
+      opacity: 1;
+    }
+    55% {
+      transform: scaleY(1);
+      opacity: 1;
+    }
+    100% {
+      transform: scaleY(1);
+      opacity: 0;
+    }
+  }
+
+  @media (max-width: 719px) {
+    .shard__label {
+      top: calc(100% + 0.5rem);
+      gap: 0.2rem;
+    }
+    .shard__name {
+      font-size: 1.15rem;
+    }
+    .shard__will {
+      font-size: 0.55rem;
+      letter-spacing: 0.14em;
+    }
+  }
+</style>
+
+<script>
+  import { initHero } from '~/scripts/home/hero';
+  const el = document.querySelector<HTMLElement>('[data-hero]');
+  if (el) initHero(el);
+</script>

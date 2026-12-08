@@ -1,0 +1,303 @@
+---
+import { getImage } from 'astro:assets';
+import CrystalButton from '~/components/CrystalButton.astro';
+import { t, url, type Locale } from '~/i18n';
+import { worldBySlug } from '~/data/worlds';
+import { cycleHeroes } from '~/data/heroes';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const d = t(lang);
+const q = d.quiz;
+
+// where each card hangs around the face-down one: offset from the centre (% of the deck box), tilt, depth 0 (far) … 1 (near)
+const spots = [
+  { x: -43, y: -20, r: -12, z: 0.35 },
+  { x: -27, y: -32, r: 6, z: 0.6 },
+  { x: -33, y: 14, r: -4, z: 0.95 },
+  { x: -19, y: 33, r: 9, z: 0.5 },
+  { x: -47, y: 33, r: 14, z: 0.22 },
+  { x: 24, y: -31, r: -8, z: 0.55 },
+  { x: 43, y: -17, r: 12, z: 0.32 },
+  { x: 33, y: 13, r: 5, z: 0.9 },
+  { x: 19, y: 34, r: -10, z: 0.48 },
+  { x: 47, y: 35, r: -14, z: 0.25 },
+];
+const faces = await Promise.all(
+  cycleHeroes.map(async (h, i) => ({
+    src: (await getImage({ src: h.portrait, width: 300, format: 'webp', quality: 88 })).src,
+    c: worldBySlug[h.world].accent,
+    ...spots[i % spots.length],
+  })),
+);
+---
+
+<section class="quiz wrap" id="quiz" aria-labelledby="quiz-title">
+  <div class="qb" data-reveal data-qb>
+    <div class="qb__text">
+      <h2 class="display qb__title" id="quiz-title" aria-label={q.title}>
+        {q.titleLines.map((l) => <span aria-hidden="true">{l}</span>)}
+      </h2>
+      <p class="qb__lead">{q.text}</p>
+      <!-- the button opens the quiz modal (components/QuizModal.astro); without scripts it stays on this banner -->
+      <CrystalButton href={url(lang) + '#quiz'} class="qb__cta">{q.cta}</CrystalButton>
+    </div>
+
+    <!-- ten heroes hang in the air around one card that is still face down: that one is you -->
+    <div class="deck" aria-hidden="true" data-deck>
+      {
+        faces.map((f, i) => (
+          <span class="deck__card" style={`--x:${f.x}; --y:${f.y}; --r:${f.r}deg; --z:${f.z}; --c:${f.c}; --i:${i}`}>
+            <span class="deck__in">
+              <img src={f.src} alt="" loading="lazy" decoding="async" />
+            </span>
+          </span>
+        ))
+      }
+      <span class="deck__you">
+        <span class="deck__in">
+          <span class="deck__q display">?</span>
+        </span>
+      </span>
+    </div>
+  </div>
+</section>
+
+<style>
+  .quiz {
+    padding-block: calc(var(--section-y) * 0.5) var(--section-y);
+  }
+  .qb {
+    --k: 20px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 2rem;
+    padding: clamp(2rem, 4vw, 3.5rem) clamp(2rem, 5vw, 4.5rem);
+    overflow: hidden;
+  }
+  .qb::before,
+  .qb::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .qb::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(110deg, rgb(246 223 168 / 0.45), rgb(140 111 62 / 0.14) 35%, rgb(140 111 62 / 0.14) 65%, rgb(246 223 168 / 0.35));
+  }
+  .qb::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(40% 70% at 72% 50%, rgb(215 178 108 / 0.12), transparent 70%),
+      radial-gradient(50% 100% at 10% 0%, rgb(215 178 108 / 0.08), transparent 60%),
+      linear-gradient(120deg, #11162a, #07080f);
+  }
+  .qb__text {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.2rem;
+  }
+  /* two set lines; each stays whole */
+  .qb__title {
+    font-size: clamp(2.2rem, 1.3rem + 2.3vw, 3.7rem);
+    line-height: 1.02;
+  }
+  .qb__title span {
+    display: block;
+    white-space: nowrap;
+  }
+  .qb__lead {
+    max-width: 26rem;
+    color: var(--ink-2);
+    font-weight: 300;
+    margin-bottom: 0.6rem;
+  }
+
+  /* ── the spread ─────────────────────────────────────── */
+  .deck {
+    --cw: clamp(82px, 7.2vw, 104px);
+    --sp: 1;
+    --mx: 0;
+    --my: 0;
+    position: relative;
+    height: calc(var(--cw) * 3.6);
+  }
+  .qb:hover .deck {
+    --sp: 1.07;
+  }
+  .deck__card,
+  .deck__you {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--cw);
+    aspect-ratio: 0.64;
+  }
+  .deck__card {
+    /* depth sets size, brightness and how far the card drifts with the mouse */
+    --s: calc(0.62 + var(--z) * 0.5);
+    z-index: calc(1 + var(--z) * 10);
+    transform: translate(calc(-50% + var(--x) * 1% * var(--sp) * 4.5 + var(--mx) * var(--z) * 18px), calc(-50% + var(--y) * 1% * var(--sp) * 2 + var(--my) * var(--z) * 14px)) rotate(var(--r)) scale(var(--s));
+    filter: brightness(calc(0.42 + var(--z) * 0.55)) saturate(calc(0.55 + var(--z) * 0.45)) blur(calc((1 - var(--z)) * 1.2px));
+    transition:
+      transform 1s var(--ease-out),
+      filter 0.8s var(--ease-out);
+  }
+  .deck__in {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(16% 0, 84% 0, 100% 9%, 100% 91%, 84% 100%, 16% 100%, 0 91%, 0 9%);
+    background: linear-gradient(160deg, #f6dfa8, #8c6f3e 45%, #d7b26c 70%, #6e5530);
+    animation: drift 7s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i, 0) * -0.9s);
+  }
+  @keyframes drift {
+    to {
+      translate: 0 -7px;
+    }
+  }
+  .deck__card img {
+    position: absolute;
+    inset: 1.5px;
+    width: calc(100% - 3px);
+    height: calc(100% - 3px);
+    object-fit: cover;
+    object-position: 50% 20%;
+    clip-path: polygon(16% 0, 84% 0, 100% 9%, 100% 91%, 84% 100%, 16% 100%, 0 91%, 0 9%);
+  }
+  .deck__card .deck__in::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 55%, color-mix(in oklab, var(--c) 40%, #05060c));
+    mix-blend-mode: multiply;
+  }
+  /* one card at a time steps forward, as if the deck were choosing */
+  .deck__card.is-up {
+    --s: 1.12;
+    z-index: 20;
+    filter: none;
+  }
+  .deck__card:hover {
+    --s: 1.12;
+    z-index: 21;
+    filter: none;
+  }
+
+  /* the card still face down */
+  .deck__you {
+    --cw: clamp(118px, 10.5vw, 150px);
+    z-index: 15;
+    transform: translate(calc(-50% + var(--mx) * 6px), calc(-50% + var(--my) * 5px));
+    filter: drop-shadow(0 20px 34px rgb(0 0 0 / 0.65));
+    transition: transform 1s var(--ease-out);
+  }
+  .deck__you .deck__in {
+    display: grid;
+    place-items: center;
+    animation-duration: 5s;
+  }
+  .deck__you .deck__in::before,
+  .deck__you .deck__in::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(16% 0, 84% 0, 100% 9%, 100% 91%, 84% 100%, 16% 100%, 0 91%, 0 9%);
+  }
+  .deck__you .deck__in::before {
+    inset: 1.5px;
+    background:
+      radial-gradient(70% 50% at 50% 45%, rgb(215 178 108 / 0.24), transparent 70%),
+      linear-gradient(170deg, #161b31, #090b15);
+  }
+  .deck__you .deck__in::after {
+    inset: 7px;
+    box-shadow: inset 0 0 0 1px rgb(215 178 108 / 0.45);
+  }
+  .deck__q {
+    position: relative;
+    z-index: 1;
+    font-size: calc(var(--cw) * 0.62);
+    line-height: 1;
+    background: var(--gilt);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 16px rgb(246 223 168 / 0.35));
+    animation: q-glow 4s ease-in-out infinite;
+  }
+  @keyframes q-glow {
+    50% {
+      filter: drop-shadow(0 0 26px rgb(246 223 168 / 0.6));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .deck__in,
+    .deck__q {
+      animation: none;
+    }
+  }
+
+  @media (max-width: 899px) {
+    .qb {
+      grid-template-columns: 1fr;
+      gap: 2rem;
+      padding: 2.25rem 1.5rem 2rem;
+    }
+    .deck {
+      --cw: 58px;
+      order: -1;
+      height: 15rem;
+    }
+    .deck__you {
+      --cw: 84px;
+    }
+    .deck__card {
+      transform: translate(calc(-50% + var(--x) * 1% * 4.4), calc(-50% + var(--y) * 1% * 3)) rotate(var(--r)) scale(var(--s));
+    }
+    .qb__text {
+      align-items: stretch;
+    }
+    .qb__title {
+      font-size: clamp(1.9rem, 8.4vw, 2.6rem);
+    }
+    .qb__text :global(.qb__cta) {
+      width: 100%;
+    }
+  }
+</style>
+
+<script>
+  import { reduced, finePointer } from '~/scripts/core';
+
+  document.querySelectorAll<HTMLElement>('[data-qb]').forEach((qb) => {
+    const deck = qb.querySelector<HTMLElement>('[data-deck]')!;
+    if (reduced) return;
+
+    // the near cards follow the mouse more than the far ones
+    if (finePointer) {
+      qb.addEventListener('pointermove', (e) => {
+        const r = deck.getBoundingClientRect();
+        deck.style.setProperty('--mx', (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(3));
+        deck.style.setProperty('--my', (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(3));
+      });
+      qb.addEventListener('pointerleave', () => {
+        deck.style.setProperty('--mx', '0');
+        deck.style.setProperty('--my', '0');
+      });
+    }
+
+  });
+</script>

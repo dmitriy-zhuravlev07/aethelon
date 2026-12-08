@@ -1,0 +1,442 @@
+---
+/**
+ * Loading veil: the emblem's five shards gather to a spark inside a thin gilt ring while the fonts,
+ * the hero painting and the first frame get ready; then they part, the ring opens and the veil dissolves into the page.
+ *
+ * Drawn in one small SVG, animated by CSS only:
+ * - a faint dotted outer orbit turning slowly the other way; the gilt ring drawing itself round;
+ *   a soft comet of light sweeping along the ring;
+ * - each shard is two facets (a lit one and a shaded one, from a light above-left) under a gilt gradient,
+ *   with a thin catch-light along its spine that passes from shard to shard;
+ * - a diamond spark with a fine level streak of light in the middle, and a soft glow behind everything.
+ *
+ * The styles are global, so every class, keyframe and gradient id here carries the `aeload` prefix;
+ * the state classes on <html> (`pl-wait`, `pl-quick`, `pl-out`, `pl-gone`) are shared with the hero intros.
+ *
+ * The whole lifecycle lives in the inline script in layouts/Base.astro (it runs in <head>, before anything paints):
+ * - no JS → html never gets `pl-wait`, so the veil is never shown;
+ * - it lifts when fonts + `[data-pl-img] img` are decoded and the module scripts have run, or after 3.5 s at most;
+ * - the first visit in a tab session shows the emblem; later pages only fade through the dark
+ *   (the emblem appears only if loading is slow);
+ * - on lift it removes `pl-wait` and fires `aeth:reveal` on document — hero intros start from it (scripts/preloader.ts).
+ */
+const L = { x: -0.55, y: -0.83 }; // light from above-left
+const shards = Array.from({ length: 5 }, (_, k) => {
+  const a = ((-90 + k * 72) * Math.PI) / 180;
+  const ux = Math.cos(a);
+  const uy = Math.sin(a);
+  const nx = -uy;
+  const ny = ux;
+  const P = (r: number, o: number) => `${(ux * r + nx * o).toFixed(2)},${(uy * r + ny * o).toFixed(2)}`;
+  // the same crystal as the logo emblem (components/Logo.astro), centred on 0,0, split along its spine
+  const inner = P(3.6, 0);
+  const outer = P(14.6, 0);
+  // the emblem is turned by -18°, so the light is turned back by +18° to stay above-left on screen
+  const r18 = (18 * Math.PI) / 180;
+  const lx = L.x * Math.cos(r18) - L.y * Math.sin(r18);
+  const ly = L.x * Math.sin(r18) + L.y * Math.cos(r18);
+  const lit = nx * lx + ny * ly; // > 0: side A faces the light
+  return {
+    a: [inner, P(7.6, 2.3), outer].join(' '),
+    b: [inner, outer, P(8.4, -1.9)].join(' '),
+    shadeA: lit,
+    shadeB: -lit,
+    spine: `M${P(4.6, 0)} L${P(13.4, 0)}`,
+    dx: ux,
+    dy: uy,
+    rot: (k % 2 ? 1 : -1) * (14 + k * 5),
+    i: k,
+  };
+});
+// a facet's shading: a veil of light on the lit side, of shadow on the other
+const shade = (v: number) => (v > 0 ? { fill: '#fff8e6', o: (0.1 + v * 0.32).toFixed(3) } : { fill: '#120c04', o: (0.18 - v * 0.34).toFixed(3) });
+---
+
+<div class="aeload" aria-hidden="true">
+  <div class="aeload__dust"></div>
+  <div class="aeload__glow"></div>
+  <svg class="aeload__mark" viewBox="-36 -36 72 72">
+    <defs>
+      <linearGradient id="aeload-gold" x1="0" y1="-15" x2="0" y2="15" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#fdf0c8"></stop>
+        <stop offset="0.38" stop-color="#e6c483"></stop>
+        <stop offset="0.7" stop-color="#b48d4d"></stop>
+        <stop offset="1" stop-color="#7d5f30"></stop>
+      </linearGradient>
+      <linearGradient id="aeload-ring" x1="0" y1="-25" x2="0" y2="25" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#f6dfa8"></stop>
+        <stop offset="0.5" stop-color="#b8924f"></stop>
+        <stop offset="1" stop-color="#e9c98a"></stop>
+      </linearGradient>
+      <!-- the comet: from nothing at its tail (3 o'clock, before the turn) to bright at its head -->
+      <linearGradient id="aeload-sweep" x1="25" y1="0" x2="0" y2="25" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#f6dfa8" stop-opacity="0"></stop>
+        <stop offset="0.75" stop-color="#f6dfa8" stop-opacity="0.55"></stop>
+        <stop offset="1" stop-color="#fff6e2" stop-opacity="1"></stop>
+      </linearGradient>
+      <linearGradient id="aeload-ray" x1="-9" y1="0" x2="9" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#fff6e2" stop-opacity="0"></stop>
+        <stop offset="0.5" stop-color="#fff6e2"></stop>
+        <stop offset="1" stop-color="#fff6e2" stop-opacity="0"></stop>
+      </linearGradient>
+      <filter id="aeload-soft" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="1.4"></feGaussianBlur>
+      </filter>
+    </defs>
+
+    <circle class="aeload__orbit" r="31"></circle>
+    <circle class="aeload__track" r="25"></circle>
+    <circle class="aeload__ring" r="25" pathLength="1"></circle>
+    <g class="aeload__sweep">
+      <circle class="aeload__comet aeload__comet--blur" r="25" pathLength="1" filter="url(#aeload-soft)"></circle>
+      <circle class="aeload__comet" r="25" pathLength="1"></circle>
+    </g>
+
+    <g class="aeload__emblem">
+      {
+        shards.map((s) => {
+          const A = shade(s.shadeA);
+          const B = shade(s.shadeB);
+          return (
+            <g class="aeload__shard" style={`--dx:${s.dx.toFixed(3)};--dy:${s.dy.toFixed(3)};--r:${s.rot}deg;--i:${s.i}`}>
+              <polygon points={s.a} fill="url(#aeload-gold)" />
+              <polygon points={s.b} fill="url(#aeload-gold)" />
+              <polygon points={s.a} fill={A.fill} fill-opacity={A.o} />
+              <polygon points={s.b} fill={B.fill} fill-opacity={B.o} />
+              <path class="aeload__spine" d={s.spine} />
+            </g>
+          );
+        })
+      }
+      <rect class="aeload__core" x="-1.4" y="-1.4" width="2.8" height="2.8"></rect>
+    </g>
+    <!-- a fine level streak of light through the spark, like a glint on glass -->
+    <path class="aeload__ray" d="M-9 0 H9" stroke="url(#aeload-ray)"></path>
+  </svg>
+</div>
+
+<style is:global>
+  .aeload {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: none;
+    place-items: center;
+    background:
+      radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--void-0) 90%, var(--gold-lo)) 0%, var(--void-0) 42%),
+      var(--void-0);
+    pointer-events: none;
+  }
+  .pl-wait .aeload,
+  .pl-out .aeload {
+    display: grid;
+  }
+  .pl-gone .aeload {
+    display: none;
+  }
+  .aeload > * {
+    grid-area: 1 / 1;
+  }
+
+  /* a few far specks of light, so the dark has depth */
+  .aeload__dust {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(1px 1px at 22% 30%, rgb(246 223 168 / 0.55), transparent),
+      radial-gradient(1px 1px at 74% 22%, rgb(241 232 214 / 0.45), transparent),
+      radial-gradient(1.5px 1.5px at 64% 71%, rgb(246 223 168 / 0.4), transparent),
+      radial-gradient(1px 1px at 31% 78%, rgb(241 232 214 / 0.35), transparent),
+      radial-gradient(1px 1px at 86% 54%, rgb(246 223 168 / 0.35), transparent),
+      radial-gradient(1px 1px at 12% 58%, rgb(241 232 214 / 0.3), transparent),
+      radial-gradient(1.5px 1.5px at 46% 14%, rgb(241 232 214 / 0.3), transparent),
+      radial-gradient(1px 1px at 55% 88%, rgb(246 223 168 / 0.3), transparent);
+    opacity: 0.8;
+    animation: aeload-in 1.4s ease both;
+  }
+  .aeload__glow {
+    position: relative;
+    width: 380px;
+    height: 380px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgb(246 223 168 / 0.13), rgb(215 178 108 / 0.05) 34%, rgb(215 178 108 / 0.015) 52%, transparent 70%);
+    animation:
+      aeload-in 0.9s var(--ease-out) both,
+      aeload-breathe 3.2s ease-in-out 0.9s infinite;
+  }
+  .aeload__mark {
+    position: relative;
+    width: 118px;
+    height: 118px;
+    overflow: visible;
+    animation: aeload-in 0.6s var(--ease-out) both;
+  }
+
+  /* rings: a fine dotted orbit turning slowly, a faint track, and the gilt ring drawing itself round */
+  .aeload__orbit,
+  .aeload__track,
+  .aeload__ring,
+  .aeload__comet {
+    fill: none;
+  }
+  .aeload__orbit {
+    stroke: rgb(215 178 108 / 0.5);
+    stroke-width: 0.55;
+    stroke-linecap: round;
+    stroke-dasharray: 0.01 2.4;
+    animation: aeload-turn 40s linear infinite reverse;
+  }
+  .aeload__track {
+    stroke: rgb(215 178 108 / 0.12);
+    stroke-width: 0.35;
+  }
+  .aeload__ring {
+    stroke: url(#aeload-ring);
+    stroke-width: 0.5;
+    stroke-linecap: round;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+    transform: rotate(-90deg);
+    animation: aeload-ring 2.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s forwards;
+  }
+  /* a soft comet of light sweeping along the ring */
+  .aeload__sweep {
+    transform: rotate(-90deg);
+    animation:
+      aeload-in 0.8s ease 0.3s both,
+      aeload-sweep 2.4s cubic-bezier(0.45, 0.1, 0.4, 0.9) 0.3s infinite;
+  }
+  .aeload__comet {
+    stroke: url(#aeload-sweep);
+    stroke-width: 0.7;
+    stroke-linecap: round;
+    stroke-dasharray: 0.25 0.75;
+  }
+  .aeload__comet--blur {
+    stroke-width: 2.4;
+    opacity: 0.7;
+  }
+
+  .aeload__emblem {
+    transform: rotate(-18deg);
+    animation: aeload-settle 1.1s var(--ease-out) both;
+  }
+  /* the shards drift in from afar, turning, and settle around the spark; then breathe */
+  .aeload__shard {
+    transform: translate(calc(var(--dx) * 1.6px), calc(var(--dy) * 1.6px));
+    animation:
+      aeload-gather 0.9s var(--ease-out) both,
+      aeload-drift 3.2s ease-in-out 0.9s infinite;
+    animation-delay: calc(var(--i) * 60ms), calc(0.9s + var(--i) * 60ms);
+  }
+  /* a thin catch-light along each spine, passing from shard to shard */
+  .aeload__spine {
+    fill: none;
+    stroke: #fffaf0;
+    stroke-width: 0.45;
+    stroke-linecap: round;
+    opacity: 0;
+    animation: aeload-glint 2.4s ease-in-out infinite;
+    animation-delay: calc(0.9s + var(--i) * 0.16s);
+  }
+  .aeload__core {
+    fill: #fff6e2;
+    filter: drop-shadow(0 0 1.6px #f6dfa8) drop-shadow(0 0 4px rgb(246 223 168 / 0.6));
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: rotate(45deg);
+    animation:
+      aeload-in 0.4s ease 0.45s both,
+      aeload-pulse 1.6s ease-in-out 0.85s infinite;
+  }
+  .aeload__ray {
+    fill: none;
+    stroke-width: 0.22;
+    opacity: 0.7;
+    animation:
+      aeload-in 0.6s ease 0.6s both,
+      aeload-twinkle 1.6s ease-in-out 0.85s infinite;
+  }
+
+  @keyframes aeload-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes aeload-breathe {
+    50% {
+      opacity: 0.75;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes aeload-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes aeload-ring {
+    to {
+      stroke-dashoffset: 0.06;
+    }
+  }
+  @keyframes aeload-sweep {
+    from {
+      transform: rotate(-90deg);
+    }
+    to {
+      transform: rotate(270deg);
+    }
+  }
+  @keyframes aeload-settle {
+    from {
+      transform: rotate(-58deg) scale(0.9);
+    }
+  }
+  @keyframes aeload-gather {
+    from {
+      opacity: 0;
+      transform: translate(calc(var(--dx) * 11px), calc(var(--dy) * 11px)) rotate(var(--r)) scale(0.7);
+    }
+  }
+  @keyframes aeload-drift {
+    50% {
+      transform: translate(calc(var(--dx) * 2.2px), calc(var(--dy) * 2.2px));
+    }
+  }
+  @keyframes aeload-glint {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    18% {
+      opacity: 0.95;
+    }
+    40% {
+      opacity: 0;
+    }
+  }
+  @keyframes aeload-pulse {
+    50% {
+      opacity: 0.6;
+      transform: rotate(45deg) scale(0.78);
+    }
+  }
+  @keyframes aeload-twinkle {
+    50% {
+      opacity: 0.25;
+      transform: scaleX(0.6);
+    }
+  }
+  /* lift */
+  @keyframes aeload-break {
+    to {
+      opacity: 0;
+      transform: translate(calc(var(--dx) * 20px), calc(var(--dy) * 20px)) rotate(calc(var(--r) * -1)) scale(0.85);
+    }
+  }
+  /* the spark flares once and draws in to nothing */
+  @keyframes aeload-flash {
+    25% {
+      opacity: 1;
+      transform: rotate(45deg) scale(1.45);
+    }
+    to {
+      opacity: 0;
+      transform: rotate(45deg) scale(0.2);
+    }
+  }
+  @keyframes aeload-streak {
+    30% {
+      opacity: 1;
+      transform: scaleX(2.4);
+    }
+    to {
+      opacity: 0;
+      transform: scaleX(3.4);
+    }
+  }
+  /* the ring shrinks to an arc and widens as it fades */
+  @keyframes aeload-open {
+    to {
+      opacity: 0;
+      transform: rotate(-90deg) scale(1.3);
+      stroke-dasharray: 0.3 1.7;
+    }
+  }
+  @keyframes aeload-out {
+    to {
+      opacity: 0;
+      transform: scale(1.3);
+    }
+  }
+
+  /* later pages in the same session: only a quick fade through the dark; the emblem shows up if loading is slow */
+  .pl-quick .aeload__glow,
+  .pl-quick .aeload__mark,
+  .pl-quick .aeload__dust {
+    animation-delay: 0.4s;
+  }
+  .pl-quick .aeload__shard {
+    animation-delay: calc(0.4s + var(--i) * 60ms), calc(1.3s + var(--i) * 60ms);
+  }
+
+  /* lift: the shards part, the spark flares and goes out, the ring opens, the veil dissolves into the page */
+  .pl-out .aeload {
+    opacity: 0;
+    transition: opacity 0.9s var(--ease-in-out) 0.15s;
+  }
+  .pl-out.pl-quick .aeload {
+    transition-duration: 0.5s;
+    transition-delay: 0s;
+  }
+  .pl-out .aeload__shard {
+    animation: aeload-break 0.85s var(--ease-in-out) forwards;
+    animation-delay: calc(var(--i) * 25ms);
+  }
+  .pl-out .aeload__spine {
+    animation: none;
+  }
+  .pl-out .aeload__core {
+    animation: aeload-flash 0.7s var(--ease-out) forwards;
+  }
+  .pl-out .aeload__ray {
+    animation: aeload-streak 0.7s var(--ease-out) forwards;
+  }
+  /* aeload-ring keeps running (it holds how far the ring has drawn); aeload-open shrinks it to an arc and widens it */
+  .pl-out .aeload__ring {
+    animation:
+      aeload-ring 2.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s forwards,
+      aeload-open 0.9s var(--ease-out) forwards;
+  }
+  .pl-out .aeload__track {
+    animation: aeload-out 0.9s var(--ease-out) forwards;
+  }
+  .pl-out .aeload__orbit,
+  .pl-out .aeload__sweep {
+    transition: opacity 0.45s ease;
+    opacity: 0;
+  }
+  /* the glow widens and goes, from wherever its breathing was */
+  .pl-out .aeload__glow {
+    animation: none;
+    transition:
+      transform 1s var(--ease-out),
+      opacity 0.9s ease;
+    transform: scale(1.35);
+    opacity: 0;
+  }
+
+  .reduced .aeload *,
+  .reduced .aeload {
+    animation: none !important;
+  }
+  .reduced .aeload__ring {
+    stroke-dashoffset: 0;
+  }
+  .reduced .aeload__sweep {
+    display: none;
+  }
+  .reduced.pl-out .aeload {
+    transition: opacity 0.25s linear;
+  }
+</style>

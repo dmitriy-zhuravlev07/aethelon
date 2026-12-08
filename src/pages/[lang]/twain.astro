@@ -1,0 +1,53 @@
+---
+import Base from '~/layouts/Base.astro';
+import WorldHero from '~/components/world/WorldHero.astro';
+import Windows from '~/components/world/twain/Windows.astro';
+import Halves from '~/components/world/twain/Halves.astro';
+import Thread from '~/components/world/twain/Thread.astro';
+import KingdomMap from '~/components/world/twain/KingdomMap.astro';
+import Rite from '~/components/world/twain/Rite.astro';
+import WorldFaces from '~/components/world/WorldFaces.astro';
+import WorldCycle from '~/components/world/WorldCycle.astro';
+import WorldNext from '~/components/world/WorldNext.astro';
+import { locales, t, url, worldName, type Locale } from '~/i18n';
+import { worlds, worldBySlug } from '~/data/worlds';
+import { cycleByWorld } from '~/data/books';
+
+export function getStaticPaths() {
+  return locales.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Locale;
+const d = t(lang);
+const p = d.pages.twain;
+const world = worldBySlug.twain;
+// the next world in the order of the weave
+const next = worlds[(worlds.indexOf(world) + 1) % worlds.length];
+---
+
+<Base lang={lang} title={worldName(lang, world.slug)} description={p.meta.description} tint={world.accent} theme="twain">
+  <WorldHero lang={lang} world={world} will={d.worlds.twain.will} line={p.hero.line} />
+  <Windows {...p.windows} />
+  <Halves {...p.halves} />
+  <KingdomMap {...p.map} />
+  <Thread {...p.thread} />
+  <Rite {...p.rite} />
+  <WorldFaces lang={lang} world="twain" title={p.faces.title} lead={p.faces.lead} people={p.faces.people} />
+  <WorldCycle
+    lang={lang}
+    cycle={cycleByWorld.twain}
+    plot={p.cycle.plot}
+    blurbs={p.cycle.books.map((b) => b.blurb)}
+    read={p.cycle.read}
+    stores={p.cycle.stores}
+    bookWord={p.cycle.book}
+    accent={world.accent}
+  />
+  <WorldNext lang={lang} world={next} line={d.worlds[next.slug].line} label={p.next.label} href={url(lang, next.slug)} />
+</Base>
+
+<script>
+  // the world's own sky behind the page (layouts/Base.astro draws the canvas)
+  import { initTwainBg } from '~/scripts/world/twain-bg';
+  const sky = document.querySelector<HTMLCanvasElement>('[data-worldbg="twain"]');
+  if (sky) initTwainBg(sky);
+</script>

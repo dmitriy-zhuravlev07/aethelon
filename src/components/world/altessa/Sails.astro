@@ -1,0 +1,662 @@
+---
+/**
+ * How Altessa lives: the mainmast of an expedition ship, from the masthead down, drawn in code on one canvas.
+ * Six sails hang on the yards one under another, the first at the top, each painted with a scene of the archipelago
+ * (the author's paintings in assets/altessa/sails/{id}.webp when they exist; until then emblem-scenes painted here in
+ * SVG). No deck is drawn: under the lowest sail the mast runs on and fades into the page.
+ * On wide screens the mast is pinned while the reader scrolls: the camera comes down it one sail at a time, so the
+ * scene moves up with the page; the sail
+ * that reaches the middle fills with wind and bellies out, and its text hangs beside it in a gilded cartouche,
+ * tied by two cords to the yard's brace. A sail, or its tab, can be chosen by hand at any time.
+ * On phones nothing is pinned: the mast is a band with the tabs above it and the cartouche under it.
+ */
+import { getImage } from 'astro:assets';
+import type { SailsContent } from '~/i18n/altessa/sails.en';
+type Props = SailsContent;
+const { title, lead, pick, items } = Astro.props;
+
+const art = import.meta.glob<ImageMetadata>('../../../assets/altessa/sails/*.{png,webp,jpg}', { eager: true, import: 'default' });
+const artFor = (id: string) => Object.entries(art).find(([k]) => k.includes(`/${id}.`))?.[1];
+
+/* ---------- placeholder paintings: emblem-scenes in dye colours, the way caravel sails were painted ---------- */
+const T = '#a5492a'; // terracotta
+const D = '#74331b'; // dark terracotta
+const U = '#3b2314'; // umber
+const A = '#2e6a96'; // azure dye
+const C = '#f5e7c6'; // cream
+const sw = (w: number) => `stroke='${U}' stroke-width='${w}'`;
+const paint = (seed: number, body: string) =>
+  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs><filter id='r' x='-5%' y='-5%' width='110%' height='110%'><feTurbulence type='fractalNoise' baseFrequency='0.032' numOctaves='2' seed='${seed}'/><feDisplacementMap in='SourceGraphic' scale='9' xChannelSelector='R' yChannelSelector='G'/></filter></defs><g filter='url(#r)' stroke-linejoin='round' stroke-linecap='round'><circle cx='500' cy='500' r='452' fill='none' stroke='${U}' stroke-width='9' opacity='0.75'/><circle cx='500' cy='500' r='432' fill='none' stroke='${T}' stroke-width='4' opacity='0.75'/>${body}</g></svg>`,
+  )}`;
+
+// a floating rock seen from the side: flat top, the underside running down to a point
+const rock = (x0: number, x1: number, y: number, depth: number, fill = U) => {
+  const m = (x0 + x1) / 2;
+  const w = x1 - x0;
+  return `<path d='M${x0} ${y} Q${m} ${y - w * 0.09} ${x1} ${y} Q${x1 - w * 0.08} ${y + depth * 0.25} ${x1 - w * 0.2} ${y + depth * 0.35} Q${m + w * 0.12} ${y + depth * 0.7} ${m} ${y + depth} Q${m - w * 0.14} ${y + depth * 0.68} ${x0 + w * 0.2} ${y + depth * 0.36} Q${x0 + w * 0.06} ${y + depth * 0.25} ${x0} ${y} Z' fill='${fill}'/><path d='M${x0} ${y} Q${m} ${y - w * 0.09} ${x1} ${y} L${x1 - 8} ${y + 14} Q${m} ${y - w * 0.06} ${x0 + 8} ${y + 14} Z' fill='${T}'/>`;
+};
+const house = (x: number, y: number, w: number, h: number, roof = T) =>
+  `<rect x='${x}' y='${y}' width='${w}' height='${h}' fill='${C}' ${sw(7)}/><path d='M${x - 10} ${y + 2} L${x + w / 2} ${y - h * 0.55} L${x + w + 10} ${y + 2} Z' fill='${roof}' ${sw(7)}/>`;
+const ship = (x: number, y: number, s: number, sail = C, mark = T) => {
+  const P = (px: number, py: number) => `${(x + px * s).toFixed(1)} ${(y + py * s).toFixed(1)}`;
+  return `<path d='M${P(-120, 0)} Q${P(-20, 46)} ${P(130, 0)} L${P(140, -26)} L${P(-132, -26)} Z' fill='${D}' ${sw(7)}/><path d='M${P(-130, -26)} L${P(-138, -58)} L${P(-92, -58)} L${P(-92, -26)}' fill='${D}' ${sw(6)}/><path d='M${P(-40, -26)} L${P(-40, -230)} M${P(50, -26)} L${P(50, -200)}' ${sw(7)}/><path d='M${P(-82, -214)} Q${P(-40, -222)} ${P(2, -214)} Q${P(10, -150)} ${P(2, -86)} Q${P(-40, -94)} ${P(-82, -86)} Q${P(-90, -150)} ${P(-82, -214)} Z' fill='${sail}' ${sw(6)}/><path d='M${P(10, -184)} Q${P(50, -192)} ${P(90, -184)} Q${P(98, -130)} ${P(90, -76)} Q${P(50, -84)} ${P(10, -76)} Q${P(2, -130)} ${P(10, -184)} Z' fill='${sail}' ${sw(6)}/><path d='M${P(-40, -196)} L${P(-40, -104)} M${P(-70, -150)} L${P(-10, -150)}' stroke='${mark}' stroke-width='${9 * s}'/><path d='M${P(-40, -230)} Q${P(-6, -240)} ${P(30, -226)} Q${P(-6, -224)} ${P(-40, -216)} Z' fill='${T}'/>`;
+};
+
+// 1. Crowns and companies: a crown over a royal island with its towers and a hull on the stocks
+const crowns = paint(
+  3,
+  `<path d='M150 430 Q230 400 300 420 M700 350 Q780 320 860 340 M170 860 Q270 840 350 860' fill='none' stroke='${A}' stroke-width='9'/>` +
+    `<path d='M405 330 L395 225 L445 268 L472 196 L500 252 L528 196 L555 268 L605 225 L595 330 Z' fill='${T}' ${sw(9)}/><rect x='392' y='318' width='216' height='36' fill='${D}' ${sw(8)}/>` +
+    [395, 472, 528, 605].map((x) => `<circle cx='${x}' cy='${x === 395 || x === 605 ? 225 : 196}' r='12' fill='${C}' ${sw(5)}/>`).join('') +
+    rock(228, 772, 572, 320) +
+    `<path d='M330 650 Q420 670 470 730 M610 650 Q570 710 548 780' fill='none' stroke='${T}' stroke-width='7' opacity='0.8'/>` +
+    house(330, 450, 46, 112) +
+    house(420, 480, 160, 72) +
+    house(626, 462, 42, 98) +
+    `<path d='M488 552 L488 518 Q500 504 512 518 L512 552' fill='${U}'/><path d='M500 437 L500 388' ${sw(5)}/><path d='M500 390 L542 400 L500 412 Z' fill='${T}'/>` +
+    `<path d='M708 606 Q752 648 818 620 L826 602 L712 598 Z' fill='${D}' ${sw(6)}/><path d='M726 600 L706 574 M800 604 L770 572' ${sw(4)}/>` +
+    rock(110, 230, 700, 90) +
+    rock(784, 904, 730, 96),
+);
+
+// 2. Charts of the wind: a wind rose with its rhumb lines and four winds curling in from the corners
+const rose = (() => {
+  const cx = 500;
+  const cy = 520;
+  const pt = (ang: number, r: number) => [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r].map((v) => v.toFixed(1)).join(' ');
+  let s = '';
+  for (let k = 0; k < 16; k++) s += `<path d='M${cx} ${cy} L${pt((k / 16) * Math.PI * 2, 420)}' stroke='${U}' stroke-width='2.5' opacity='0.5'/>`;
+  s += `<circle cx='${cx}' cy='${cy}' r='300' fill='none' ${sw(6)}/><circle cx='${cx}' cy='${cy}' r='316' fill='none' stroke='${T}' stroke-width='3'/>`;
+  const star = (k: number, r: number, w: number, a: string, b: string) => {
+    const ang = (k / 8) * Math.PI * 2 - Math.PI / 2;
+    const tip = pt(ang, r);
+    const l = pt(ang - Math.PI / 2, w);
+    const rr = pt(ang + Math.PI / 2, w);
+    return `<path d='M${cx} ${cy} L${tip} L${l} Z' fill='${a}' ${sw(5)}/><path d='M${cx} ${cy} L${tip} L${rr} Z' fill='${b}' ${sw(5)}/>`;
+  };
+  for (let k = 0; k < 8; k++) {
+    const ang = ((k + 0.5) / 8) * Math.PI * 2 - Math.PI / 2;
+    s += `<path d='M${cx} ${cy} L${pt(ang, 190)} L${pt(ang + 0.22, 60)} Z' fill='${A}' ${sw(4)}/>`;
+  }
+  for (let k = 1; k < 8; k += 2) s += star(k, 250, 34, C, T);
+  for (let k = 0; k < 8; k += 2) s += star(k, 350, 46, C, T);
+  s += `<circle cx='${cx}' cy='${cy}' r='34' fill='${T}' ${sw(6)}/><circle cx='${cx}' cy='${cy}' r='10' fill='${C}'/>`;
+  s += `<path d='M500 168 Q468 130 500 96 Q532 130 500 168 Z M500 168 Q458 158 448 124 Q482 124 500 168 Z M500 168 Q542 158 552 124 Q518 124 500 168 Z' fill='${T}' ${sw(5)}/>`;
+  const curl = (x: number, y: number, dx: number) =>
+    `<path d='M${x} ${y} Q${x - 40 * dx} ${y - 50} ${x + 10 * dx} ${y - 70} Q${x + 60 * dx} ${y - 76} ${x + 52 * dx} ${y - 30} Q${x + 44 * dx} ${y - 6} ${x + 20 * dx} ${y - 18} M${x + 30 * dx} ${y + 10} Q${x + 110 * dx} ${y + 6} ${x + 170 * dx} ${y + 36}' fill='none' stroke='${A}' stroke-width='9'/>`;
+  return s + curl(150, 250, 1) + curl(850, 250, -1) + curl(150, 860, 1) + curl(850, 860, -1);
+})();
+const charts = paint(5, rose);
+
+// 3. Water: rain from a cloud, a roof sloped to its gutter, the gutter run down to a cistern in the rock
+const water = (() => {
+  const puffs: [number, number, number][] = [
+    [370, 250, 66],
+    [450, 210, 84],
+    [545, 228, 76],
+    [625, 262, 56],
+  ];
+  const cloud = (stroke: boolean) =>
+    puffs.map(([x, y, r]) => `<circle cx='${x}' cy='${y}' r='${r}' fill='${C}' ${stroke ? sw(14) : ''}/>`).join('') +
+    `<rect x='318' y='250' width='352' height='56' rx='28' fill='${C}' ${stroke ? sw(14) : ''}/>`;
+  let rain = '';
+  [360, 420, 480, 540, 600, 650].forEach((x, k) => {
+    const o = (k % 2) * 30;
+    rain += `<path d='M${x} ${340 + o} L${x - 14} ${385 + o} M${x - 26} ${420 + o} L${x - 38} ${462 + o}' stroke='${A}' stroke-width='8'/>`;
+  });
+  return (
+    cloud(true) +
+    cloud(false) +
+    rain +
+    rock(200, 820, 724, 210) +
+    `<path d='M625 612 L695 612 Q700 640 735 655 Q785 685 780 745 Q775 800 715 812 L605 812 Q545 800 540 745 Q535 685 585 655 Q620 640 625 612 Z' fill='${A}' ${sw(9)}/><path d='M566 708 Q600 694 630 708 Q660 722 690 708 Q720 694 756 708' fill='none' stroke='${C}' stroke-width='6'/>` +
+    `<rect x='280' y='540' width='230' height='186' fill='${C}' ${sw(9)}/><path d='M252 548 L396 436 L566 548 Z' fill='${T}' ${sw(9)}/><path d='M372 726 L372 650 Q395 626 418 650 L418 726' fill='${U}'/><path d='M314 600 L314 574 Q330 560 346 574 L346 600 Z' fill='${A}' ${sw(5)}/>` +
+    `<path d='M566 548 L652 562 L652 600' fill='none' ${sw(11)}/><path d='M652 610 Q646 622 652 630 Q658 622 652 610 Z' fill='${A}'/>`
+  );
+})();
+const waterArt = paint(7, water);
+
+// 4. What lies below: an island with its roots let down through the clouds, and the dead lowered on ropes
+const below = paint(
+  11,
+  rock(200, 800, 300, 200) +
+    `<rect x='466' y='218' width='68' height='66' fill='${C}' ${sw(7)}/><path d='M456 222 L500 168 L544 222 Z' fill='${T}' ${sw(7)}/><path d='M500 168 L500 140' ${sw(5)}/>` +
+    `<g fill='none' stroke='${U}'><path d='M440 470 Q420 560 450 640 Q470 700 430 790 Q418 830 436 880' stroke-width='10'/><path d='M500 492 Q512 580 492 680 Q482 760 512 880' stroke-width='9'/><path d='M560 462 Q600 540 580 620 Q566 690 600 780' stroke-width='8'/><path d='M370 410 Q330 490 352 560 Q362 600 340 640' stroke-width='6'/><path d='M640 410 Q690 480 664 560' stroke-width='6'/><path d='M450 640 Q490 660 494 700 M580 620 Q540 640 536 690' stroke-width='4'/></g>` +
+    `<path d='M110 640 Q190 610 270 640 Q350 670 430 640 Q510 610 590 640 Q670 670 750 640 Q830 610 890 640 L890 696 Q810 716 730 696 Q650 676 570 696 Q490 716 410 696 Q330 676 250 696 Q170 716 110 696 Z' fill='${C}' stroke='${A}' stroke-width='7'/>` +
+    `<path d='M150 780 Q230 756 310 780 Q390 804 470 780 Q550 756 630 780 Q710 804 790 780 Q830 768 860 776 L850 820 Q770 836 690 820 Q610 804 530 820 Q450 836 370 820 Q290 804 210 820 Q170 828 150 820 Z' fill='${C}' stroke='${A}' stroke-width='6' opacity='0.7'/>` +
+    `<path d='M736 334 L684 560 M776 320 L760 560' ${sw(3)}/><ellipse cx='722' cy='570' rx='50' ry='19' fill='${C}' ${sw(6)}/><path d='M692 556 L694 584 M712 552 L714 588 M732 552 L734 588 M752 556 L754 584' stroke='${T}' stroke-width='5'/>`,
+);
+
+// 5. The edge of the charts: a caravel running for the end of the rhumb lines, an unnamed island beyond
+const edge = (() => {
+  let lines = '';
+  for (let k = 0; k < 9; k++) {
+    const ang = -Math.PI * 0.42 + (k / 8) * Math.PI * 0.62;
+    const len = (640 - 250) / Math.max(0.2, Math.cos(ang));
+    const x = 250 + Math.cos(ang) * Math.min(len, 700);
+    const y = 780 + Math.sin(ang) * Math.min(len, 700);
+    lines += `<path d='M250 780 L${x.toFixed(1)} ${y.toFixed(1)}' stroke='${U}' stroke-width='2.5' opacity='0.55'/>`;
+  }
+  return (
+    `<clipPath id='c'><rect x='0' y='0' width='640' height='1000'/></clipPath><g clip-path='url(#c)'>${lines}</g><circle cx='250' cy='780' r='22' fill='${T}' ${sw(5)}/>` +
+    `<path d='M640 140 L640 870' stroke='${U}' stroke-width='6' stroke-dasharray='26 20'/>` +
+    `<path d='M110 640 Q190 620 260 640 M150 700 Q240 680 320 700' fill='none' stroke='${A}' stroke-width='8'/>` +
+    ship(330, 610, 1) +
+    `<g opacity='0.78'>${rock(696, 904, 572, 170, A)}<path d='M736 562 L776 470 L806 522 L832 484 L870 566 Z' fill='${U}'/>${house(770, 536, 34, 30)}<circle cx='840' cy='540' r='7' fill='${U}'/><path d='M840 548 L840 566' ${sw(5)}/><circle cx='810' cy='270' r='42' fill='${T}' ${sw(6)}/>` +
+    [0, 1, 2, 3, 4, 5, 6, 7]
+      .map((k) => {
+        const a = (k / 8) * Math.PI * 2;
+        return `<path d='M${(810 + Math.cos(a) * 58).toFixed(1)} ${(270 + Math.sin(a) * 58).toFixed(1)} L${(810 + Math.cos(a) * 80).toFixed(1)} ${(270 + Math.sin(a) * 80).toFixed(1)}' stroke='${T}' stroke-width='7'/>`;
+      })
+      .join('') +
+    `</g>`
+  );
+})();
+const edgeArt = paint(13, edge);
+
+// 6. Teeth and privateers: the fangs of rock on the routes, a ship with torn sails slipping out between them
+const teeth = paint(
+  17,
+  `<path d='M300 260 l22 -16 l22 16 M640 230 l20 -14 l20 14 M700 300 l16 -12 l16 12' fill='none' ${sw(6)}/>` +
+    `<path d='M110 770 L160 520 L204 700 L246 452 L296 718 L330 596 L366 770 Q240 806 110 770 Z' fill='${U}'/><path d='M246 452 L296 718 L274 720 Z M160 520 L204 700 L188 704 Z' fill='${T}' opacity='0.8'/><path d='M140 776 L190 866 L230 786 L270 884 L320 782' fill='${U}'/>` +
+    `<path d='M620 790 L662 560 L702 704 L748 420 L794 694 L834 540 L884 790 Q750 830 620 790 Z' fill='${U}'/><path d='M748 420 L794 694 L770 698 Z M834 540 L884 790 L866 790 Z' fill='${T}' opacity='0.8'/><path d='M650 796 L700 890 L744 806 L790 900 L846 800' fill='${U}'/>` +
+    `<path d='M430 700 Q510 740 610 700 L618 676 L424 676 Z' fill='${D}' ${sw(7)}/><path d='M520 676 L520 420' ${sw(7)}/>` +
+    `<path d='M466 450 Q520 440 574 450 L572 540 L556 528 L542 548 L528 530 L512 552 L496 532 L480 548 L468 536 Z' fill='${U}' stroke='${D}' stroke-width='6'/><path d='M472 560 Q520 552 568 560 L566 640 L548 628 L530 650 L512 630 L494 650 L474 636 Z' fill='${U}' stroke='${D}' stroke-width='6'/>` +
+    `<path d='M520 424 Q580 400 660 428 Q612 434 572 436 Q604 450 660 462 Q580 458 520 444 Z' fill='${T}' ${sw(5)}/>` +
+    `<path d='M380 380 Q330 410 300 470 M700 380 Q740 420 770 470' fill='none' stroke='${A}' stroke-width='8'/>`,
+);
+
+const PLACEHOLDER: Record<string, string> = { crowns, charts, water: waterArt, below, edge: edgeArt, teeth };
+// each sail's tint for its tab: the dye it is painted in
+const TINT: Record<string, string> = {
+  crowns: '#dcae66',
+  charts: '#7fc4ec',
+  water: '#a9dcec',
+  below: '#c2b4ea',
+  edge: '#e6c48a',
+  teeth: '#c8764e',
+};
+
+const arts = await Promise.all(
+  items.map(async (it) => {
+    const src = artFor(it.id);
+    if (src) return { src: (await getImage({ src, width: 1024, format: 'webp', quality: 90 })).src, painted: true };
+    return { src: PLACEHOLDER[it.id] ?? crowns, painted: false };
+  }),
+);
+const tints = items.map((it) => TINT[it.id] ?? '#dcae66');
+---
+
+<section class="as" data-as data-arts={JSON.stringify(arts)}>
+  <header class="as__head wrap">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="as__lead" data-reveal data-reveal-delay="0.08">{lead}</p>
+  </header>
+
+  <div class="as__track" data-as-track>
+    <div class="as__stage">
+      <div class="as__view" data-as-view>
+        <canvas class="as__canvas" data-as-canvas aria-hidden="true"></canvas>
+        {items.map((_, i) => <div class="as-hit" data-as-hit={i} data-cursor aria-hidden="true" />)}
+      </div>
+
+      <div class="as__ui" data-as-ui>
+        <div class="as__sign" data-as-sign>
+          <span class="as__ring as__ring--l" data-as-ring aria-hidden="true"></span>
+          <span class="as__ring as__ring--r" data-as-ring aria-hidden="true"></span>
+          <div class="as__cart" data-as-cart>
+            <svg class="as__orn" viewBox="0 0 320 34" aria-hidden="true">
+              <path d="M16 17 H124 M196 17 H304"></path>
+              <path d="M124 17 C134 17 137 10 143 10 C148 10 149 15 146 16"></path>
+              <path d="M196 17 C186 17 183 24 177 24 C172 24 171 19 174 18"></path>
+              <path class="as__orn-dot" d="M8 17 L16 13 L24 17 L16 21 Z M296 17 L304 13 L312 17 L304 21 Z"></path>
+              <circle class="as__orn-ring" cx="160" cy="17" r="10"></circle>
+              <path class="as__orn-dot" d="M160 6 L163 14 L171 17 L163 20 L160 28 L157 20 L149 17 L157 14 Z"></path>
+            </svg>
+            <div class="as__panels">
+              {
+                items.map((it, i) => (
+                  <div class:list={['as-panel', i === 0 && 'is-on']} role="tabpanel" id={`as-panel-${it.id}`} aria-labelledby={`as-tab-${it.id}`} tabindex="0" data-as-panel={i}>
+                    <h3 class="as-panel__title">{it.title}</h3>
+                    <p class="as-panel__text">{it.text}</p>
+                  </div>
+                ))
+              }
+            </div>
+            <svg class="as__orn as__orn--low" viewBox="0 0 320 34" aria-hidden="true">
+              <path d="M76 17 H142 M178 17 H244"></path>
+              <path class="as__orn-dot" d="M160 10 L166 17 L160 24 L154 17 Z"></path>
+            </svg>
+          </div>
+        </div>
+
+        <div class="as__tabs" role="tablist" aria-label={pick} data-as-tabs>
+          {
+            items.map((it, i) => (
+              <button
+                class="as-tab"
+                type="button"
+                role="tab"
+                id={`as-tab-${it.id}`}
+                aria-controls={`as-panel-${it.id}`}
+                aria-selected={i === 0 ? 'true' : 'false'}
+                tabindex={i === 0 ? 0 : -1}
+                data-as-tab={i}
+                style={`--c:${tints[i]}`}
+              >
+                <span class="as-tab__gem" aria-hidden="true" />
+                <span class="as-tab__label">{it.title}</span>
+              </button>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .as {
+    padding-top: var(--section-y);
+    padding-bottom: calc(var(--section-y) * 0.6);
+  }
+  /* title and lead stacked and centred over the mast */
+  .as__head {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    margin-bottom: clamp(1rem, 2vw, 2rem);
+    text-align: center;
+  }
+  .as__lead {
+    max-width: 40rem;
+    color: var(--ink-2);
+    text-wrap: balance;
+  }
+
+  /* the track gives the pinned mast its scroll; the stage is the view up the mast, edge to edge */
+  .as__track {
+    position: relative;
+    height: 640vh;
+  }
+  .as__stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .as__view {
+    position: absolute;
+    inset: 0;
+  }
+  /* the rigging melts into the sky at the top and bottom: a smoothstep fade, no line to read as an edge */
+  .as__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    --fade: linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0) 0%,
+      rgb(0 0 0 / 0.04) 2%,
+      rgb(0 0 0 / 0.14) 4.5%,
+      rgb(0 0 0 / 0.32) 7%,
+      rgb(0 0 0 / 0.55) 9.5%,
+      rgb(0 0 0 / 0.78) 12%,
+      rgb(0 0 0 / 0.93) 14.5%,
+      #000 17%,
+      #000 76%,
+      rgb(0 0 0 / 0.93) 79.5%,
+      rgb(0 0 0 / 0.78) 83%,
+      rgb(0 0 0 / 0.55) 86.5%,
+      rgb(0 0 0 / 0.32) 90%,
+      rgb(0 0 0 / 0.14) 93.5%,
+      rgb(0 0 0 / 0.04) 97%,
+      rgb(0 0 0 / 0) 100%
+    );
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
+  }
+  /* invisible hands over each sail: they carry the click and open the cursor's ring */
+  .as-hit {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: none;
+    cursor: pointer;
+  }
+  .as-hit.is-on {
+    display: block;
+  }
+
+  /* ---------- the cartouche and the tabs ---------- */
+  .as__ui {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(28rem, 34vw));
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: clamp(1rem, 3vw, 3rem);
+    width: 100%;
+    max-width: var(--maxw);
+    margin-inline: auto;
+    padding: calc(var(--header-h, 76px) + 1.25rem) var(--gutter) clamp(1.5rem, 5vh, 3rem);
+    pointer-events: none;
+  }
+  .as__sign {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    position: relative;
+    pointer-events: auto;
+  }
+  /* the two rings the cords are tied to */
+  .as__ring {
+    position: absolute;
+    top: -7px;
+    z-index: 2;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid var(--gold);
+    background: radial-gradient(circle at 35% 30%, var(--gold-hi), transparent 60%);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  }
+  .as__ring--l {
+    left: calc(18% - 6px);
+  }
+  .as__ring--r {
+    right: calc(18% - 6px);
+  }
+  .as__cart {
+    --k: 18px;
+    position: relative;
+    isolation: isolate;
+    padding: 1.35rem clamp(1.4rem, 2.4vw, 2.2rem) 1.1rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.82), rgb(138 108 58 / 0.35) 45%, rgb(246 229 184 / 0.6));
+  }
+  .as__cart::before {
+    --kk: calc(var(--k) - 0.6px);
+    content: '';
+    position: absolute;
+    inset: 1.5px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(90% 45% at 50% 0%, rgb(220 174 102 / 0.16), transparent 75%),
+      linear-gradient(172deg, rgb(16 30 50 / 0.96), rgb(6 12 24 / 0.97));
+  }
+  /* a second, inner gilt line, as on a carved frame */
+  .as__cart::after {
+    --kk: calc(var(--k) - 4px);
+    content: '';
+    position: absolute;
+    inset: 6px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    box-shadow: inset 0 0 0 1px rgb(220 189 126 / 0.22);
+    pointer-events: none;
+  }
+  .as__orn {
+    display: block;
+    width: min(17rem, 80%);
+    margin: 0 auto 0.9rem;
+    overflow: visible;
+  }
+  .as__orn--low {
+    width: min(12rem, 60%);
+    margin: 1rem auto 0;
+  }
+  .as__orn path {
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+  }
+  .as__orn .as__orn-dot {
+    fill: var(--gold);
+    stroke: none;
+  }
+  .as__orn-ring {
+    fill: none;
+    stroke: var(--gold-lo);
+    stroke-width: 1;
+  }
+  .as__panels {
+    display: grid;
+  }
+  /* the text crossfades with its sail: the old one lifts away and blurs, the new one settles a beat later */
+  .as-panel {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(3px);
+    transition:
+      opacity 0.6s var(--ease-in-out),
+      transform 0.9s var(--ease-in-out),
+      filter 0.6s var(--ease-in-out),
+      visibility 0s 0.6s;
+  }
+  .as-panel.is-out {
+    transform: translateY(-10px);
+  }
+  .as-panel.is-on {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition:
+      opacity 0.85s 0.35s var(--ease-in-out),
+      transform 1.1s 0.3s var(--ease-out),
+      filter 0.85s 0.35s var(--ease-in-out),
+      visibility 0s;
+  }
+  .as-panel:focus-visible {
+    outline: 1px solid var(--gold-line);
+    outline-offset: 6px;
+  }
+  .as-panel__title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.75rem, 1.25rem + 1.1vw, 2.35rem);
+    line-height: 1.05;
+    color: var(--ink-1);
+    text-align: left;
+    text-wrap: balance;
+    margin-bottom: 0.8rem;
+  }
+  .as-panel__text {
+    color: var(--ink-2);
+    font-size: 1rem;
+    line-height: 1.64;
+    text-wrap: pretty;
+  }
+
+  .as__tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    pointer-events: auto;
+  }
+  .as-tab {
+    --k: 8px;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 44px;
+    padding: 0.4rem 1rem;
+    color: var(--ink-2);
+    font-size: 0.86rem;
+    line-height: 1.2;
+    text-align: left;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gold-line);
+    transition:
+      color var(--dur-2),
+      background var(--dur-2);
+  }
+  .as-tab::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(170deg, rgb(15 28 46 / 0.94), rgb(6 12 24 / 0.96));
+  }
+  .as-tab:hover {
+    color: var(--ink-1);
+  }
+  .as-tab[aria-selected='true'] {
+    color: var(--ink-1);
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.8), rgb(138 108 58 / 0.35) 50%, rgb(246 229 184 / 0.6));
+  }
+  .as-tab[aria-selected='true']::before {
+    background:
+      radial-gradient(80% 140% at 0% 50%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%),
+      linear-gradient(170deg, rgb(18 33 54 / 0.96), rgb(7 13 26 / 0.97));
+  }
+  .as-tab:focus-visible {
+    outline: 2px solid var(--gold-hi);
+    outline-offset: 2px;
+  }
+  /* a little sail-cloth diamond in the colour its sail is painted with */
+  .as-tab__gem {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    transform: rotate(45deg);
+    background: linear-gradient(135deg, #fff6e0, var(--c) 55%, color-mix(in srgb, var(--c) 55%, #0e1a2c));
+    box-shadow: 0 0 0 1.5px rgb(220 189 126 / 0.55);
+    opacity: 0.8;
+    transition:
+      opacity var(--dur-2),
+      box-shadow var(--dur-2);
+  }
+  .as-tab[aria-selected='true'] .as-tab__gem {
+    opacity: 1;
+    box-shadow:
+      0 0 0 1.5px var(--gold),
+      0 0 12px 2px color-mix(in srgb, var(--c) 70%, transparent);
+  }
+
+  /* ---------- phones: no pinning; the tabs, the mast as a band, then the cartouche ---------- */
+  @media (max-width: 900px) {
+    .as__track {
+      height: auto;
+    }
+    .as__stage {
+      position: relative;
+      height: auto;
+      overflow: visible;
+    }
+    .as__view {
+      position: relative;
+      height: clamp(380px, 64vh, 560px);
+      overflow: hidden;
+    }
+    .as__canvas {
+      --fade: linear-gradient(180deg, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.35) 5%, rgb(0 0 0 / 0.8) 10%, #000 14%, #000 86%, rgb(0 0 0 / 0.8) 90%, rgb(0 0 0 / 0.35) 95%, rgb(0 0 0 / 0) 100%);
+    }
+    .as__ui {
+      position: relative;
+      inset: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      padding: 0 var(--gutter);
+    }
+    .as__tabs {
+      order: -1;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-inline: calc(var(--gutter) * -1);
+      padding: 2px var(--gutter);
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--gutter);
+      /* the row fades out softly at an edge only while tabs are hidden past it (widths set by the script) */
+      --fl: 0px;
+      --fr: 0px;
+      --tabs-fade: linear-gradient(
+        90deg,
+        rgb(0 0 0 / 0.08) 0,
+        rgb(0 0 0 / 0.4) calc(var(--fl) * 0.35),
+        rgb(0 0 0 / 0.8) calc(var(--fl) * 0.7),
+        #000 var(--fl),
+        #000 calc(100% - var(--fr)),
+        rgb(0 0 0 / 0.8) calc(100% - var(--fr) * 0.7),
+        rgb(0 0 0 / 0.4) calc(100% - var(--fr) * 0.35),
+        rgb(0 0 0 / 0.08) 100%
+      );
+      -webkit-mask-image: var(--tabs-fade);
+      mask-image: var(--tabs-fade);
+    }
+    .as__tabs::-webkit-scrollbar {
+      display: none;
+    }
+    /* the cartouche is as tall as the text it shows: only the current panel is in the flow, the height glides */
+    .as__panels {
+      position: relative;
+      overflow: clip;
+      overflow-clip-margin: 8px;
+      transition: height 0.65s var(--ease-in-out);
+    }
+    .as-panel:not(.is-on) {
+      position: absolute;
+      inset: 0 0 auto 0;
+    }
+    .as-tab {
+      flex: none;
+      max-width: 13rem;
+      scroll-snap-align: start;
+    }
+    .as__sign {
+      width: 100%;
+      max-width: 34rem;
+      margin-inline: auto;
+    }
+    .as__ring {
+      display: none;
+    }
+  }
+
+  /* without motion the mast simply stands there; sails are chosen by hand */
+  @media (prefers-reduced-motion: reduce) {
+    .as__track {
+      height: auto;
+    }
+    .as__stage {
+      position: relative;
+      height: min(100vh, 920px);
+    }
+    .as-panel,
+    .as-panel.is-on,
+    .as-panel.is-out {
+      transform: none;
+      filter: none;
+      transition: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) and (max-width: 900px) {
+    .as__stage {
+      height: auto;
+    }
+  }
+</style>
+
+<script>
+  import { initSails } from '~/scripts/world/altessa-sails';
+  document.querySelectorAll<HTMLElement>('[data-as]').forEach(initSails);
+</script>

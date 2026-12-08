@@ -1,0 +1,941 @@
+---
+/**
+ * How Twain lives: the great window of the cathedral. Two lancets of three panes each under a rose of six foils,
+ * all drawn in code: stone jambs and mullion, cusped tracery, iron saddle bars, lead cames. Each pane shows the
+ * author's stained glass (assets/twain/windows/{id}.webp) when it exists; until then a procedural panel of
+ * irregular glass in the pane's own palette, with a medallion and a pearled fillet, the way late windows were made.
+ * The light behind the glass runs from day to golden hour to dusk as the section scrolls past, and the window
+ * casts its coloured image on the stone floor in front of it, long and warm as the sun sinks.
+ * A pane (or its foil in the rose, or its tab beside the window) lights up and opens its text.
+ */
+import { getImage } from 'astro:assets';
+
+interface Pane {
+  id: string;
+  title: string;
+  text: string;
+}
+interface Props {
+  title: string;
+  lead: string;
+  pick: string;
+  panes: Pane[];
+}
+const { title, lead, pick, panes } = Astro.props;
+
+const art = import.meta.glob<ImageMetadata>('../../../assets/twain/windows/*.{png,webp}', { eager: true, import: 'default' });
+const artFor = (id: string) => Object.entries(art).find(([k]) => k.includes(`/${id}.`))?.[1];
+const imgs = await Promise.all(
+  panes.map(async (p) => {
+    const src = artFor(p.id);
+    return src ? (await getImage({ src, width: 520, format: 'webp', quality: 90 })).src : null;
+  }),
+);
+
+/* ---------- geometry, in the window's own units ---------- */
+const VW = 508;
+const VH = 1410;
+const S = 450; // springline of the arches
+const SILL = 1376;
+const PW = 200;
+const PH = 300;
+const LX = [40, 268]; // the two lancets
+const ROWS = [456, 766, 1076];
+const ROSE = { x: 254, y: 220.2, r: 100 };
+const FOIL = { d: 58, r: 30 };
+const f = (n: number) => +n.toFixed(1);
+const arch = (a: number, b: number, bottom: number) => {
+  const r = b - a;
+  return `M${a} ${bottom} V${S} A${r} ${r} 0 0 1 ${(a + b) / 2} ${f(S - r * 0.8660254)} A${r} ${r} 0 0 1 ${b} ${S} V${bottom}`;
+};
+const APERTURE = `${arch(40, 468, SILL)} Z`;
+const APERTURE_MASK = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${VW} ${VH}' preserveAspectRatio='none'><path d='${APERTURE}'/></svg>`)}`;
+const OUTER = `${arch(0, 508, VH)} Z`;
+const head = (x: number) => `M${x} ${S} A200 200 0 0 1 ${x + 100} ${f(S - 173.2)} A200 200 0 0 1 ${x + 200} ${S}`;
+const paneXY = (i: number) => ({ x: LX[i % 2], y: ROWS[Math.floor(i / 2)] });
+const foilXY = (k: number) => {
+  const a = ((-90 + 60 * k) * Math.PI) / 180;
+  return { x: f(ROSE.x + Math.cos(a) * FOIL.d), y: f(ROSE.y + Math.sin(a) * FOIL.d) };
+};
+
+/* ---------- glass: a seeded mosaic of irregular pieces (Voronoi cells of a jittered grid) ---------- */
+type P = [number, number];
+let seed = 0;
+const rnd = () => {
+  seed |= 0;
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const halfPlane = (poly: P[], a: P, b: P): P[] => {
+  const mx = (a[0] + b[0]) / 2;
+  const my = (a[1] + b[1]) / 2;
+  const nx = b[0] - a[0];
+  const ny = b[1] - a[1];
+  const side = (p: P) => (p[0] - mx) * nx + (p[1] - my) * ny;
+  const out: P[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    const sp = side(p);
+    const sq = side(q);
+    if (sp <= 0) out.push(p);
+    if (sp <= 0 !== sq <= 0) {
+      const t = sp / (sp - sq);
+      out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+    }
+  }
+  return out;
+};
+const mosaic = (x: number, y: number, w: number, h: number, cols: number, rows: number) => {
+  const cw = w / cols;
+  const ch = h / rows;
+  const pts: P[] = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) pts.push([x + (c + 0.5 + (rnd() - 0.5) * 0.85 + (r % 2 ? 0.25 : -0.25)) * cw, y + (r + 0.5 + (rnd() - 0.5) * 0.8) * ch]);
+  const reach = 2.8 * Math.max(cw, ch);
+  return pts.map((p) => {
+    let poly: P[] = [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+    ];
+    for (const q of pts) {
+      if (q === p || Math.abs(q[0] - p[0]) > reach || Math.abs(q[1] - p[1]) > reach) continue;
+      poly = halfPlane(poly, p, q);
+      if (poly.length < 3) break;
+    }
+    return `M${poly.map(([a, b]) => `${f(a)} ${f(b)}`).join(' L')} Z`;
+  });
+};
+const shade = (hex: string, k: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+  return `rgb(${c.join(' ')})`;
+};
+const tone = (main: string[], extra: string[] = [], share = 0) => {
+  const set = extra.length && rnd() < share ? extra : main;
+  return shade(set[Math.floor(rnd() * set.length)], 0.86 + rnd() * 0.26);
+};
+const fill = (paths: string[], main: string[], extra: string[] = [], share = 0) => paths.map((d) => ({ d, c: tone(main, extra, share) }));
+
+// a foiled shape: n circular lobes of radius r, their centres dd from the middle, traced along the outside
+const foil = (cx: number, cy: number, n: number, dd: number, r: number, rot: number) => {
+  const step = (2 * Math.PI) / n;
+  const phi = step / 2;
+  const rho = dd * Math.cos(phi) + Math.sqrt(r * r - (dd * Math.sin(phi)) ** 2);
+  const pts = Array.from({ length: n }, (_, k) => {
+    const a = rot + k * step + phi;
+    return [cx + rho * Math.cos(a), cy + rho * Math.sin(a)] as P;
+  });
+  let d = `M${f(pts[n - 1][0])} ${f(pts[n - 1][1])}`;
+  for (let k = 0; k < n; k++) {
+    const c: P = [cx + dd * Math.cos(rot + k * step), cy + dd * Math.sin(rot + k * step)];
+    const prev = pts[(k + n - 1) % n];
+    const a1 = Math.atan2(prev[1] - c[1], prev[0] - c[0]);
+    const a2 = Math.atan2(pts[k][1] - c[1], pts[k][0] - c[0]);
+    const span = (((a2 - a1) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    d += ` A${r} ${r} 0 ${span > Math.PI ? 1 : 0} 1 ${f(pts[k][0])} ${f(pts[k][1])}`;
+  }
+  return `${d} Z`;
+};
+
+/* ---------- each pane's palette and medallion, for the drawn placeholder and for its light on the floor ---------- */
+interface Look {
+  ground: string[];
+  accent: string[];
+  medal: string[];
+  ring: string;
+  fillet: string;
+  shape: string;
+  inner?: string;
+}
+const LOOK: Record<string, Look> = {
+  crown: { ground: ['#1d3474', '#24418a', '#16285c', '#2c4c96'], accent: ['#8e1a2a', '#b12a3c'], medal: ['#c99a3a', '#e2b955', '#a8742a', '#f0d68a'], ring: '#9c1f30', fillet: '#c99a3a', shape: 'M30 150 A70 70 0 1 1 170 150 A70 70 0 1 1 30 150 Z' },
+  faith: { ground: ['#14204a', '#1c2c62', '#0f1838', '#26386e'], accent: ['#3b4f86'], medal: ['#efe6cc', '#e0d2aa', '#f7f0dc', '#d9b25a'], ring: '#d9b25a', fillet: '#8e1a2a', shape: 'M100 56 A96 96 0 0 1 100 244 A96 96 0 0 1 100 56 Z' },
+  trade: { ground: ['#2f5a2a', '#3d6e30', '#264a22', '#4f7e38'], accent: ['#8a2a2a'], medal: ['#d29a3a', '#e6b456', '#b97c28', '#f0d390'], ring: '#8a2a2a', fillet: '#c58a2e', shape: foil(100, 150, 4, 40, 38, 0) },
+  doubles: {
+    ground: ['#2a4f8a', '#355f9c', '#223f72', '#3f6aa8'],
+    accent: ['#6a8f5a'],
+    medal: ['#dfe6ee', '#c9d6e6', '#eef2f6', '#b9c9dc'],
+    ring: '#6a8f5a',
+    fillet: '#e2d7b8',
+    shape: 'M100 103.8 A54 54 0 1 0 100 196.2 A54 54 0 1 0 100 103.8 Z',
+    inner: 'M100 103.8 A54 54 0 0 1 100 196.2 M100 103.8 A54 54 0 0 0 100 196.2',
+  },
+  fairs: { ground: ['#8a2622', '#a3302a', '#74201c', '#b43a2e'], accent: ['#2a4680'], medal: ['#3a6a3a', '#4a7c42', '#2e5830', '#c8862a'], ring: '#d29a3a', fillet: '#2a4680', shape: 'M100 62 L168 150 L100 238 L32 150 Z' },
+  grievances: { ground: ['#3f5d78', '#4b6c88', '#33506a', '#587a96'], accent: ['#7a2020'], medal: ['#a8b8c4', '#c3cfd8', '#8ea2b2', '#7a2020'], ring: '#1e2f45', fillet: '#7a2020', shape: 'M40 84 H160 V156 C160 204 132 228 100 246 C68 228 40 204 40 156 Z' },
+};
+const lookOf = (id: string) => LOOK[id] ?? LOOK.crown;
+const rgbOf = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+// the colour a pane throws on the floor: its ground and its medallion, a little more saturated than either
+const lightOf = (l: Look) => {
+  const a = rgbOf(l.ground[1]);
+  const b = rgbOf(l.medal[0]);
+  const m = a.map((v, i) => v * 0.6 + b[i] * 0.4);
+  const avg = (m[0] + m[1] + m[2]) / 3;
+  return m.map((v) => Math.max(0, Math.min(255, Math.round(avg + (v - avg) * 1.35))));
+};
+
+const placeholders = panes.map((p, i) => {
+  seed = 101 + i * 977;
+  const l = lookOf(p.id);
+  return {
+    cells: fill(mosaic(0, 0, PW, PH, 5, 7), l.ground, l.accent, 0.08),
+    medal: fill(mosaic(24, 52, 152, 196, 4, 5), l.medal, [l.ground[0]], 0.12),
+  };
+});
+seed = 7;
+const ground = fill(mosaic(40, 70, 428, 386, 13, 11), ['#1b2f6a', '#22397d', '#152556', '#2a4690'], ['#7c1626', '#9a2234', '#7c1626', '#c99a3a'], 0.2);
+const heads = LX.map(() => fill(mosaic(40, 270, 200, 186, 7, 6), ['#7c1626', '#8e1c2e', '#6a1220', '#9a2234'], ['#22397d', '#c99a3a'], 0.16));
+const trefoilCells = LX.map(() => fill(mosaic(90, 340, 100, 96, 4, 4), ['#f1e6c4', '#e6d5a2', '#f6eed8', '#dcc68c'], ['#c99a3a'], 0.15));
+const trefoil = foil(140, 394, 3, 22, 26, -Math.PI / 2);
+
+// antique glass: a little streaky, never quite even; a still image so the browser paints it once
+const NOISE = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='${VW}' height='${VH}'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.03 0.011' numOctaves='3' seed='5'/><feColorMatrix values='0.7 0 0 0 0.52  0.7 0 0 0 0.52  0.7 0 0 0 0.52  0 0 0 0 1'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
+)}`;
+
+// stone: voussoir joints round the arch and courses down the jambs
+const joints: string[] = [];
+for (const side of [0, 1]) {
+  const cx = side ? 40 : 468;
+  for (let k = 1; k <= 6; k++) {
+    const t = (k / 7) * (Math.PI / 3);
+    const a = side ? -t : Math.PI + t;
+    const p = (r: number) => `${f(cx + Math.cos(a) * r)} ${f(S + Math.sin(a) * r)}`;
+    joints.push(`M${p(434)} L${p(470)}`);
+  }
+  for (let y = S + 70; y < SILL; y += 92) joints.push(side ? `M470 ${y} H508` : `M0 ${y} H38`);
+}
+
+const lights = panes.map((p) => lightOf(lookOf(p.id)));
+---
+
+<section class="tw wrap" data-tw data-lights={JSON.stringify(lights)} data-imgs={JSON.stringify(imgs)}>
+  <div class="tw__stage" data-tw-stage>
+    <div class="tw__win" data-tw-win>
+      <div class="tw__halo" aria-hidden="true"></div>
+      <svg class="tw__svg" viewBox={`0 0 ${VW} ${VH}`} data-tw-svg aria-hidden="true">
+        <defs>
+          <clipPath id="tww-aperture"><path d={APERTURE}></path></clipPath>
+          {LX.map((x, k) => <clipPath id={`tww-head-${k}`}><path d={`${head(x)} Z`}></path></clipPath>)}
+          {
+            panes.map((p, i) => (
+              <clipPath id={`tww-medal-${i}`}>
+                <path d={lookOf(p.id).shape} />
+              </clipPath>
+            ))
+          }
+          <linearGradient id="tww-stone" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#34313a"></stop>
+            <stop offset="0.5" stop-color="#25232b"></stop>
+            <stop offset="1" stop-color="#1a1920"></stop>
+          </linearGradient>
+          <radialGradient id="tww-boss" cx="0.4" cy="0.4" r="0.7">
+            <stop offset="0" stop-color="#fbe8a6"></stop>
+            <stop offset="0.6" stop-color="#d9a640"></stop>
+            <stop offset="1" stop-color="#8a5a1c"></stop>
+          </radialGradient>
+          <linearGradient id="tww-gleam" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff6dc" stop-opacity="0"></stop>
+            <stop offset="0.5" stop-color="#fff6dc" stop-opacity="0.55"></stop>
+            <stop offset="1" stop-color="#fff6dc" stop-opacity="0"></stop>
+          </linearGradient>
+        </defs>
+
+        <!-- glass -->
+        <g class="glass" clip-path="url(#tww-aperture)">
+          <g class="lead">{ground.map((c) => <path d={c.d} fill={c.c} />)}</g>
+          {
+            LX.map((x, k) => (
+              <g clip-path={`url(#tww-head-${k})`}>
+                <g class="lead" transform={`translate(${x - 40} 0)`}>
+                  {heads[k].map((c) => (
+                    <path d={c.d} fill={c.c} />
+                  ))}
+                  <clipPath id={`tww-tre-${k}`}>
+                    <path d={trefoil} />
+                  </clipPath>
+                  <g clip-path={`url(#tww-tre-${k})`}>
+                    {trefoilCells[k].map((c) => (
+                      <path d={c.d} fill={c.c} />
+                    ))}
+                  </g>
+                  <path d={trefoil} fill="none" class="lead-heavy" />
+                  <circle cx="140" cy="394" r="7" fill="url(#tww-boss)" class="lead-heavy" />
+                </g>
+              </g>
+            ))
+          }
+          <circle cx={ROSE.x} cy={ROSE.y} r={ROSE.r} fill="#7a1626"></circle>
+          {
+            Array.from({ length: 12 }, (_, k) => {
+              const a = ((k * 30 + 15) * Math.PI) / 180;
+              return <circle class="lead" cx={f(ROSE.x + Math.cos(a) * 86)} cy={f(ROSE.y + Math.sin(a) * 86)} r="5" fill={k % 2 ? '#2a4690' : '#c99a3a'} />;
+            })
+          }
+          {
+            panes.map((p, k) => {
+              const l = lookOf(p.id);
+              const { x, y } = foilXY(k);
+              return (
+                <g class="lead">
+                  <circle cx={x} cy={y} r={FOIL.r} fill={l.ground[1]} />
+                  <path d={`M${x - FOIL.r} ${y} H${x + FOIL.r} M${x} ${y - FOIL.r} V${y + FOIL.r}`} fill="none" />
+                  <circle cx={x} cy={y} r="13" fill={l.medal[0]} />
+                </g>
+              );
+            })
+          }
+          <circle class="lead" cx={ROSE.x} cy={ROSE.y} r="22" fill="url(#tww-boss)"></circle>
+
+          {
+            panes.map((p, i) => {
+              const { x, y } = paneXY(i);
+              const l = lookOf(p.id);
+              const ph = placeholders[i];
+              return (
+                <g transform={`translate(${x} ${y})`}>
+                  {imgs[i] ? (
+                    <image href={imgs[i]!} width={PW} height={PH} preserveAspectRatio="xMidYMid slice" />
+                  ) : (
+                    <g class="lead">
+                      {ph.cells.map((c) => (
+                        <path d={c.d} fill={c.c} />
+                      ))}
+                      <g clip-path={`url(#tww-medal-${i})`}>
+                        {ph.medal.map((c) => (
+                          <path d={c.d} fill={c.c} />
+                        ))}
+                      </g>
+                      <path d={l.shape} fill="none" stroke="#0e0b09" stroke-width="15" />
+                      <path d={l.shape} fill="none" stroke={l.ring} stroke-width="10" />
+                      <path d={l.shape} class="pearls" />
+                      {l.inner && <path d={l.inner} fill="none" stroke="#0e0b09" stroke-width="9" />}
+                      {l.inner && <path d={l.inner} fill="none" stroke={l.ring} stroke-width="5" />}
+                      <rect x="7" y="7" width={PW - 14} height={PH - 14} fill="none" stroke="#0e0b09" stroke-width="15" />
+                      <rect x="7" y="7" width={PW - 14} height={PH - 14} fill="none" stroke={l.fillet} stroke-width="10" />
+                      <rect x="7" y="7" width={PW - 14} height={PH - 14} class="pearls" />
+                    </g>
+                  )}
+                </g>
+              );
+            })
+          }
+
+          <image class="glass__grain" href={NOISE} width={VW} height={VH} preserveAspectRatio="none"></image>
+
+          {
+            panes.map((_, i) => {
+              const { x, y } = paneXY(i);
+              return (
+                <g class="tw-pane" data-tw-pane={i}>
+                  <rect class="tw-pane__veil" x={x} y={y} width={PW} height={PH} />
+                  <svg x={x} y={y} width={PW} height={PH} class="tw-pane__sweep">
+                    <rect class="tw-pane__gleam" x="-170" y="-60" width="120" height="420" fill="url(#tww-gleam)" />
+                  </svg>
+                </g>
+              );
+            })
+          }
+          {panes.map((_, k) => <circle class="tw-foil" data-tw-foil={k} cx={foilXY(k).x} cy={foilXY(k).y} r={FOIL.r} />)}
+        </g>
+
+        <!-- stone and iron -->
+        <path class="stone" d={`${OUTER} ${APERTURE}`} fill-rule="evenodd"></path>
+        <path class="stone__line" d={arch(12, 496, VH)}></path>
+        <path class="stone__line stone__line--hi" d={arch(28, 480, SILL)}></path>
+        <path class="stone__joint" d={joints.join(' ')}></path>
+        <rect class="stone" x="240" y={S - 4} width="28" height={SILL - S + 4}></rect>
+        <path class="stone__arris" d={`M254 ${S + 2} V${SILL}`}></path>
+        {
+          LX.map((x) => (
+            <>
+              <path class="tracery" d={head(x)} />
+              <path class="tracery__arris" d={head(x)} />
+            </>
+          ))
+        }
+        <circle class="tracery" cx={ROSE.x} cy={ROSE.y} r={ROSE.r}></circle>
+        <circle class="tracery__arris" cx={ROSE.x} cy={ROSE.y} r={ROSE.r}></circle>
+        {panes.map((_, k) => <circle class="tracery tracery--foil" cx={foilXY(k).x} cy={foilXY(k).y} r={FOIL.r} />)}
+        <circle class="tracery tracery--foil" cx={ROSE.x} cy={ROSE.y} r="22"></circle>
+        {
+          LX.map((x) =>
+            [S - 4, ROWS[1] - 10, ROWS[2] - 10].map((y) => (
+              <>
+                <rect class="iron" x={x} y={y} width={PW} height="10" />
+                <path class="iron__hi" d={`M${x} ${y + 1.5} H${x + PW}`} />
+              </>
+            )),
+          )
+        }
+        <rect class="stone stone--sill" x="0" y={SILL} width={VW} height={VH - SILL}></rect>
+        <path class="stone__line stone__line--hi" d={`M0 ${SILL + 1} H${VW}`}></path>
+
+        <!-- the chosen pane: a candle-gold edge inside its lead -->
+        {
+          panes.map((_, i) => {
+            const { x, y } = paneXY(i);
+            return (
+              <g class="tw-edge" data-tw-edge={i}>
+                <rect x={x + 2} y={y + 2} width={PW - 4} height={PH - 4} class="tw-edge__glow" />
+                <rect x={x + 2} y={y + 2} width={PW - 4} height={PH - 4} class="tw-edge__line" />
+              </g>
+            );
+          })
+        }
+
+        <!-- pointer targets: the panes and their foils in the rose -->
+        {
+          panes.map((_, i) => {
+            const { x, y } = paneXY(i);
+            return <rect class="tw-hit" data-tw-hit={i} x={x} y={y} width={PW} height={PH} />;
+          })
+        }
+        {panes.map((_, k) => <circle class="tw-hit" data-tw-hit={k} cx={foilXY(k).x} cy={foilXY(k).y} r={FOIL.r + 2} />)}
+      </svg>
+      <!-- the light behind the glass, its colour and the sun itself: layers over the window, cut to its opening,
+           so the hour can change on every frame without the window itself being repainted -->
+      <div class="tw__light tw__light--tint" data-tw-tint aria-hidden="true" style={`--ap:url("${APERTURE_MASK}")`}></div>
+      <div class="tw__light tw__light--sun" data-tw-sun aria-hidden="true" style={`--ap:url("${APERTURE_MASK}")`}></div>
+      <canvas class="tw__floor" data-tw-floor aria-hidden="true"></canvas>
+    </div>
+
+    <div class="tw__col">
+    <header class="tw__head">
+      <h2 class="display d2" data-reveal>{title}</h2>
+      <p class="tw__lead" data-reveal data-reveal-delay="0.08">{lead}</p>
+    </header>
+
+    <div class="tw__side">
+      <div class="tw__tabs" role="tablist" aria-label={pick} aria-orientation="horizontal" data-tw-tabs>
+        {
+          panes.map((p, i) => {
+            const l = lookOf(p.id);
+            return (
+              <button
+                class="tw-tab"
+                type="button"
+                role="tab"
+                id={`tww-tab-${p.id}`}
+                aria-controls={`tww-panel-${p.id}`}
+                aria-selected={i === 0 ? 'true' : 'false'}
+                tabindex={i === 0 ? 0 : -1}
+                data-tw-tab={i}
+                style={`--c1:${l.medal[0]};--c2:${l.ground[1]}`}
+              >
+                <span class="tw-tab__glass" aria-hidden="true" />
+                <span class="tw-tab__label">{p.title}</span>
+              </button>
+            );
+          })
+        }
+      </div>
+
+      <div class="tw__plate" data-tw-plate style={`--pc:rgb(${lights[0].join(' ')})`}>
+        <svg class="tw__came" viewBox="0 0 240 16" aria-hidden="true">
+          <path d="M0 8 H104 M136 8 H240"></path>
+          <path class="tw__came-glass" d="M120 1 L131 8 L120 15 L109 8 Z"></path>
+        </svg>
+        <div class="tw__panels">
+          {
+            panes.map((p, i) => (
+              <div
+                class:list={['tw-panel', i === 0 && 'is-on']}
+                role="tabpanel"
+                id={`tww-panel-${p.id}`}
+                aria-labelledby={`tww-tab-${p.id}`}
+                tabindex="0"
+                data-tw-panel={i}
+              >
+                <h3 class="tw-panel__title">{p.title}</h3>
+                <p class="tw-panel__text">{p.text}</p>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .tw {
+    /* the window's width; its whole height (glass, sill and floor) is about 3.14 of it */
+    --ww: clamp(270px, 31vw, 450px);
+    --wh: calc(var(--ww) * 3.1356);
+    padding-block: var(--section-y);
+  }
+  .tw__head {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: clamp(1.75rem, 3vw, 2.5rem);
+  }
+  .tw__lead {
+    color: var(--ink-2);
+    font-size: var(--fs-lead);
+    line-height: 1.5;
+    max-width: var(--measure);
+  }
+
+  /* the stage is taller than the window: once its foot is in view the window holds there, the text holds
+     beside it, and the reader has time with each pane before the section moves on */
+  .tw__stage {
+    display: grid;
+    grid-template-columns: auto minmax(0, 34rem);
+    justify-content: center;
+    align-items: start;
+    gap: clamp(2.5rem, 6vw, 6.5rem);
+    min-height: calc(var(--wh) + 130vh);
+  }
+  /* the whole right column, heading included, rides beside the window just under the header bar,
+     and moves up into its place when the header slides away */
+  .tw__col {
+    --pin: calc(var(--header-h, 76px) + 1.25rem);
+    position: sticky;
+    top: var(--pin);
+    align-self: start;
+    transition: top 0.45s var(--ease-out);
+  }
+  :global(body:has(.hdr.is-hidden)) .tw__col {
+    --pin: 1.5rem;
+  }
+  /* on a short screen the column would not fit: the heading scrolls away and only the tabs and text ride */
+  @media (min-width: 901px) and (max-height: 820px) {
+    .tw__col {
+      position: static;
+      align-self: stretch;
+    }
+    .tw__side {
+      position: sticky;
+      top: var(--pin);
+      transition: top 0.45s var(--ease-out);
+    }
+    :global(body:has(.hdr.is-hidden)) .tw__side {
+      --pin: 1.25rem;
+    }
+  }
+
+  /* ---------- the window ---------- */
+  .tw__win {
+    position: sticky;
+    top: min(2rem, calc(100vh - var(--wh) - 2rem));
+    width: var(--ww);
+    padding-bottom: calc(var(--ww) * 0.36);
+  }
+  .tw__halo {
+    position: absolute;
+    inset: -8% -42% 12%;
+    z-index: -1;
+    pointer-events: none;
+    /* soft on every side, whatever it sits against */
+    -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent);
+    mask-image: radial-gradient(closest-side, #000 55%, transparent);
+    background:
+      radial-gradient(closest-side, var(--tw-halo, rgb(255 236 200 / 0.16)), transparent),
+      radial-gradient(40% 30% at 50% 12%, var(--tw-halo, rgb(255 236 200 / 0.16)), transparent 70%);
+    transition: background 0.4s;
+  }
+  .tw__svg {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.55));
+    /* kept as its own layer: the light over it changes, the glass itself is painted once */
+    will-change: transform;
+  }
+  .tw__floor {
+    position: absolute;
+    z-index: 2;
+    left: -45%;
+    width: 190%;
+    bottom: 0;
+    height: calc(var(--ww) * 0.66);
+    pointer-events: none;
+  }
+
+  .glass {
+    isolation: isolate;
+  }
+  .lead path,
+  .lead circle {
+    stroke: #0e0b09;
+    stroke-width: 2.3;
+    stroke-linejoin: round;
+  }
+  .lead .lead-heavy {
+    stroke-width: 4;
+  }
+  .pearls {
+    fill: none;
+    stroke: #f3ead2;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+    stroke-dasharray: 0 11;
+  }
+  .glass__grain {
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+  .tw__light {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    top: 0;
+    width: 100%;
+    aspect-ratio: 508 / 1410;
+    pointer-events: none;
+    -webkit-mask: var(--ap) center / 100% 100% no-repeat;
+    mask: var(--ap) center / 100% 100% no-repeat;
+  }
+  .tw__light--tint {
+    mix-blend-mode: multiply;
+    background: #fff;
+  }
+  .tw__light--sun {
+    mix-blend-mode: screen;
+  }
+
+  /* panes not chosen sit back a little; the chosen one is swept by a gleam */
+  .tw-pane__veil {
+    fill: #05060b;
+    opacity: 0.3;
+    transition: opacity 0.9s var(--ease-in-out);
+  }
+  .tw-pane.is-on .tw-pane__veil {
+    opacity: 0;
+  }
+  .tw-pane.is-hover:not(.is-on) .tw-pane__veil {
+    opacity: 0.12;
+  }
+  .tw-pane__gleam {
+    opacity: 0;
+    transform: skewX(-14deg) translateX(0);
+  }
+  .tw-pane.is-gleam .tw-pane__gleam {
+    animation: tw-gleam 1.5s var(--ease-out) forwards;
+  }
+  @keyframes tw-gleam {
+    0% {
+      opacity: 1;
+      transform: skewX(-14deg) translateX(0);
+    }
+    100% {
+      opacity: 1;
+      transform: skewX(-14deg) translateX(560px);
+    }
+  }
+  .tw-foil {
+    fill: #fff3d4;
+    opacity: 0;
+    mix-blend-mode: screen;
+    transition: opacity 0.9s var(--ease-in-out);
+  }
+  .tw-foil.is-on {
+    opacity: 0.38;
+  }
+
+  .stone {
+    fill: url(#tww-stone);
+  }
+  .stone--sill {
+    fill: #1d1c22;
+  }
+  .stone__line {
+    fill: none;
+    stroke: rgb(0 0 0 / 0.5);
+    stroke-width: 1.4;
+  }
+  .stone__line--hi {
+    stroke: rgb(230 214 190 / 0.14);
+    stroke-width: 1.2;
+  }
+  .stone__joint {
+    fill: none;
+    stroke: rgb(0 0 0 / 0.42);
+    stroke-width: 1.2;
+  }
+  .stone__arris {
+    fill: none;
+    stroke: rgb(230 214 190 / 0.12);
+    stroke-width: 1.2;
+  }
+  .tracery {
+    fill: none;
+    stroke: #29272f;
+    stroke-width: 12;
+  }
+  .tracery--foil {
+    stroke-width: 6;
+  }
+  .tracery__arris {
+    fill: none;
+    stroke: rgb(230 214 190 / 0.16);
+    stroke-width: 1.3;
+  }
+  .iron {
+    fill: #121117;
+  }
+  .iron__hi {
+    stroke: rgb(255 255 255 / 0.1);
+    stroke-width: 1;
+  }
+
+  .tw-edge {
+    opacity: 0;
+    transition: opacity 0.8s var(--ease-in-out);
+    pointer-events: none;
+  }
+  .tw-edge.is-on {
+    opacity: 1;
+  }
+  .tw-edge__glow {
+    fill: none;
+    stroke: var(--candle);
+    stroke-opacity: 0.28;
+    stroke-width: 9;
+  }
+  .tw-edge__line {
+    fill: none;
+    stroke: var(--gold-hi);
+    stroke-width: 2.2;
+  }
+  .tw-hit {
+    fill: transparent;
+    cursor: pointer;
+    pointer-events: all;
+  }
+
+  /* ---------- the side: tabs and the plate with the text ---------- */
+  .tw__side {
+    display: grid;
+    gap: 1rem;
+  }
+  .tw__tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+  .tw-tab {
+    --k: 8px;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: 1.05rem;
+    min-height: 46px;
+    padding: 0.45rem 0.9rem 0.45rem 1rem;
+    color: var(--ink-2);
+    font-size: 0.88rem;
+    line-height: 1.2;
+    text-align: left;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gold-line);
+    transition: color var(--dur-2), background var(--dur-2);
+  }
+  .tw-tab::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(170deg, #151924, #0a0b11);
+  }
+  .tw-tab:hover {
+    color: var(--ink-1);
+  }
+  .tw-tab[aria-selected='true'] {
+    color: var(--ink-1);
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.75), rgb(134 104 58 / 0.35) 50%, rgb(244 226 180 / 0.55));
+  }
+  .tw-tab[aria-selected='true']::before {
+    background:
+      radial-gradient(80% 140% at 0% 50%, color-mix(in srgb, var(--c1) 22%, transparent), transparent 70%),
+      linear-gradient(170deg, #181c28, #0b0c12);
+  }
+  .tw-tab:focus-visible {
+    outline: 2px solid var(--gold-hi);
+    outline-offset: 2px;
+  }
+  /* a lozenge of the pane's glass in a lead came */
+  .tw-tab__glass {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    transform: rotate(45deg);
+    background: radial-gradient(circle at 35% 35%, var(--c1), var(--c2) 75%);
+    box-shadow:
+      0 0 0 1.5px #0e0b09,
+      0 0 0 2.5px rgb(217 182 117 / 0.4);
+    opacity: 0.75;
+    transition: opacity var(--dur-2), box-shadow var(--dur-2);
+  }
+  .tw-tab[aria-selected='true'] .tw-tab__glass {
+    opacity: 1;
+    box-shadow:
+      0 0 0 1.5px #0e0b09,
+      0 0 0 2.5px var(--gold),
+      0 0 12px 2px color-mix(in srgb, var(--c1) 55%, transparent);
+  }
+
+  .tw__plate {
+    --k: 16px;
+    position: relative;
+    isolation: isolate;
+    padding: clamp(1.4rem, 2.4vw, 2.1rem) clamp(1.4rem, 2.6vw, 2.3rem) clamp(1.6rem, 2.6vw, 2.3rem);
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.5), rgb(134 104 58 / 0.18) 45%, rgb(244 226 180 / 0.36));
+  }
+  .tw__plate::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(90% 55% at 50% 0%, color-mix(in srgb, var(--pc) 20%, transparent), transparent 75%),
+      linear-gradient(172deg, #161a26, #08090e);
+    transition: background 0.6s;
+  }
+  .tw__came {
+    display: block;
+    width: 11rem;
+    margin: 0 auto 1.1rem;
+    overflow: visible;
+  }
+  .tw__came path {
+    fill: none;
+    stroke: var(--gold-line);
+    stroke-width: 1.2;
+  }
+  .tw__came .tw__came-glass {
+    fill: var(--pc);
+    stroke: var(--gold);
+    stroke-width: 1.4;
+    filter: drop-shadow(0 0 6px var(--pc));
+    transition: fill 0.6s;
+  }
+  .tw__panels {
+    display: grid;
+  }
+  .tw-panel {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 0.45s,
+      transform 0.6s var(--ease-out),
+      visibility 0s 0.45s;
+  }
+  .tw-panel.is-on {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.7s 0.2s,
+      transform 0.9s 0.2s var(--ease-out),
+      visibility 0s;
+  }
+  .tw-panel:focus-visible {
+    outline: 1px solid var(--gold-line);
+    outline-offset: 6px;
+  }
+  .tw-panel__title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.8rem, 1.3rem + 1.2vw, 2.45rem);
+    line-height: 1.04;
+    color: var(--ink-1);
+    margin-bottom: 0.85rem;
+    text-wrap: balance;
+  }
+  .tw-panel__text {
+    color: var(--ink-2);
+    font-size: 1.02rem;
+    line-height: 1.66;
+    text-wrap: pretty;
+  }
+
+  /* ---------- narrow screens: the window on top, a row of tabs, then the text ---------- */
+  @media (max-width: 900px) {
+    .tw {
+      --ww: min(74vw, 340px);
+    }
+    .tw__stage {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      gap: 1.75rem;
+      min-height: 0;
+    }
+    /* the heading comes first, then the window, then the tabs and the text */
+    .tw__col {
+      display: contents;
+    }
+    .tw__head {
+      order: -1;
+      justify-self: stretch;
+      margin-bottom: 0.5rem;
+    }
+    .tw__win {
+      position: relative;
+      top: auto;
+    }
+    .tw__side {
+      position: static;
+      width: 100%;
+      max-width: 34rem;
+      min-width: 0;
+    }
+    .tw__tabs {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      margin-inline: calc(var(--gutter) * -1);
+      padding: 2px var(--gutter);
+      scroll-padding-inline: var(--gutter);
+    }
+    .tw__tabs::-webkit-scrollbar {
+      display: none;
+    }
+    .tw-tab {
+      flex: none;
+      max-width: 13rem;
+      scroll-snap-align: start;
+    }
+    .tw__plate {
+      scroll-margin-top: 5.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tw-pane.is-gleam .tw-pane__gleam {
+      animation: none;
+    }
+    .tw-panel,
+    .tw-panel.is-on {
+      transform: none;
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { initWindows } from '~/scripts/world/twain-windows';
+  document.querySelectorAll<HTMLElement>('[data-tw]').forEach(initWindows);
+</script>

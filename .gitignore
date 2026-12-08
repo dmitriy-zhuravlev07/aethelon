@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# build output and Astro caches
+dist/
+.astro/
+
+# environment variables
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# working materials that the site does not need
+assets-src/
+docs/
+CLAUDE.md
+.claude/

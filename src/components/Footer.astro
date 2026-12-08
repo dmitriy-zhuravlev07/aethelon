@@ -1,0 +1,484 @@
+---
+import Logo from './Logo.astro';
+import CrystalButton from './CrystalButton.astro';
+import { t, url, swapLang, worldName, cycleName, type Locale } from '~/i18n';
+import { worlds } from '~/data/worlds';
+import { cycleByWorld } from '~/data/books';
+import BookCover from './BookCover.astro';
+
+interface Props {
+  lang: Locale;
+  /** the cycle orbit belongs to the home page only */
+  orbit?: boolean;
+}
+const { lang, orbit = true } = Astro.props;
+const d = t(lang);
+const f = d.footer;
+const year = new Date().getFullYear();
+---
+
+<footer class:list={['ftr', { 'ftr--plain': !orbit }]}>
+  <!-- the five worlds circle the invitation, like shards still caught in the old orbit -->
+  {
+    orbit && (
+  <div class="orbit" data-orbit>
+    <svg class="orbit__path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <ellipse cx="50" cy="50" rx="49.6" ry="49.2"></ellipse>
+    </svg>
+    <div class="orbit__core wrap">
+      <h2 class="display orbit__title" data-reveal>{f.ctaTitle}</h2>
+      <p class="orbit__lead" data-reveal data-reveal-delay="0.08">{f.ctaText}</p>
+      <div data-reveal data-reveal-delay="0.16">
+        <CrystalButton href={url(lang, 'books')}>{d.nav.cta}</CrystalButton>
+      </div>
+    </div>
+    <nav class="orbit__worlds" aria-label={f.worlds}>
+      {
+        worlds.map((w) => (
+          <a class="ow" href={url(lang, w.slug)} style={`--c:${w.accent}`} data-cursor-color={w.accent} aria-label={`${worldName(lang, w.slug)}: ${cycleName(lang, w.slug)}`}>
+            <span class="ow__fan" aria-hidden="true">
+              {cycleByWorld[w.slug].books.map((bk, i) => (
+                <BookCover book={bk} world={w.slug} width={86} class="ow__book" style={`--i:${i - 1}`} />
+              ))}
+            </span>
+            <span class="ow__name display">{worldName(lang, w.slug)}</span>
+          </a>
+        ))
+      }
+    </nav>
+  </div>
+    )
+  }
+
+  <div class="wrap ftr__bar">
+    <Logo label={d.nav.logo} href={url(lang)} lang={lang} place="ftr" />
+    <nav class="ftr__worlds" aria-label={f.worlds}>
+      {
+        worlds.map((w) => (
+          <a href={url(lang, w.slug)} style={`--c:${w.accent}`} data-cursor-color={w.accent}>
+            {worldName(lang, w.slug)}
+          </a>
+        ))
+      }
+    </nav>
+    <div class="ftr__langs" role="group" aria-label={f.language}>
+      {
+        d.nav.languages.map((l) =>
+          l.ready ? (
+            <a href={swapLang(Astro.url.pathname, l.code as Locale)} aria-current={l.code === lang ? 'true' : undefined}>
+              {l.code.toUpperCase()}
+            </a>
+          ) : (
+            <span class="is-off" title={d.nav.soon}>
+              {l.code.toUpperCase()}
+            </span>
+          ),
+        )
+      }
+    </div>
+  </div>
+
+  <div class="wrap ftr__bottom">
+    <p>© {year} · {f.disclaimer}</p>
+    <button type="button" class="ftr__up" data-to-top>
+      {f.top}
+      <svg viewBox="0 0 10 12" aria-hidden="true"><path d="M5 11V1M1 5l4-4 4 4" fill="none" stroke="currentColor"></path></svg>
+    </button>
+  </div>
+</footer>
+
+<style>
+  .ftr {
+    position: relative;
+    z-index: 1;
+    padding-top: clamp(4.5rem, 7vw, 6.5rem);
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .ftr--plain {
+    padding-top: 1rem;
+  }
+  .ftr--plain .ftr__bar {
+    margin-top: 0;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .ftr::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -60%;
+    width: 140%;
+    height: 100%;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at 50% 100%, rgb(215 178 108 / 0.12), rgb(120 110 200 / 0.04) 40%, transparent 65%);
+    z-index: -2;
+    pointer-events: none;
+  }
+
+  /* ── orbit ───────────────────────────────────────────── */
+  .orbit {
+    position: relative;
+    height: clamp(26rem, 38vw, 31rem);
+    max-width: 1200px;
+    margin-inline: auto;
+  }
+  .orbit__path {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 16%;
+    bottom: 4%;
+    width: 88%;
+    height: 80%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .orbit__path ellipse {
+    fill: none;
+    stroke: var(--gold);
+    stroke-opacity: 0.16;
+    stroke-dasharray: 2 6;
+    vector-effect: non-scaling-stroke;
+  }
+  .orbit__core {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 1.1rem;
+    padding-bottom: 6%;
+    pointer-events: none;
+  }
+  .orbit__core > * {
+    pointer-events: auto;
+  }
+  .orbit__title {
+    font-size: clamp(2.3rem, 1.6rem + 2.6vw, 4.2rem);
+    line-height: 1;
+    max-width: 16ch;
+  }
+  .orbit__lead {
+    max-width: 30rem;
+    color: var(--ink-2);
+    font-weight: 300;
+    margin-bottom: 0.5rem;
+  }
+  .orbit__worlds {
+    position: absolute;
+    inset: 0;
+  }
+  .ow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.55rem;
+    will-change: transform;
+  }
+  /* three books of a cycle, fanned like a hand of cards */
+  .ow__fan {
+    position: relative;
+    width: 160px;
+    height: 150px;
+  }
+  .ow__fan :global(.ow__book) {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 86px;
+    margin-left: -43px;
+    transform-origin: 50% 120%;
+    transform: rotate(calc(var(--i) * 14deg)) translateY(calc(var(--i) * var(--i) * 3px));
+    transition: transform 0.7s var(--ease-out);
+  }
+  .ow__fan :global(.ow__book:nth-child(2)) {
+    z-index: 2;
+  }
+  .ow:hover .ow__fan :global(.ow__book),
+  .ow:focus-visible .ow__fan :global(.ow__book) {
+    transform: rotate(calc(var(--i) * 24deg)) translateY(calc(var(--i) * var(--i) * 6px - 6px));
+  }
+  .ow__name {
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--ink-1);
+    white-space: nowrap;
+    transition: color var(--dur-2);
+  }
+  .ow:hover .ow__name {
+    color: var(--c);
+  }
+
+  /* ── bar: one quiet line ─────────────────────────────── */
+  .ftr__bar {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 1.5rem 2.5rem;
+    margin-top: clamp(8rem, 11vw, 10.5rem);
+  }
+  .ftr__worlds {
+    display: flex;
+    align-items: center;
+    gap: 2.4rem;
+  }
+  .ftr__worlds a {
+    position: relative;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    transition: color var(--dur-2);
+  }
+  .ftr__worlds a::before {
+    content: '';
+    position: absolute;
+    left: -0.95rem;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    margin-top: -2px;
+    background: var(--c);
+    transform: rotate(45deg);
+    opacity: 0.7;
+    transition:
+      opacity var(--dur-2),
+      box-shadow var(--dur-2);
+  }
+  .ftr__worlds a:hover,
+  .ftr__worlds a:focus-visible {
+    color: var(--c);
+  }
+  .ftr__worlds a:hover::before {
+    opacity: 1;
+    box-shadow: 0 0 8px var(--c);
+  }
+  .ftr__links,
+  .ftr__langs {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+  }
+  .ftr__langs {
+    justify-self: end;
+  }
+  .ftr__links a,
+  .ftr__langs a,
+  .ftr__langs span {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    transition: color var(--dur-2);
+  }
+  .ftr__links a:hover,
+  .ftr__langs a:hover,
+  .ftr__links a:focus-visible {
+    color: var(--gold-hi);
+  }
+  .ftr__langs {
+    gap: 1.1rem;
+  }
+  .ftr__langs [aria-current='true'] {
+    color: var(--gold);
+  }
+  .ftr__langs .is-off {
+    color: var(--ink-4);
+    cursor: default;
+  }
+
+  .ftr__bottom {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.75rem;
+    padding-block: 1.25rem 1.75rem;
+    border-top: 1px solid var(--gold-faint);
+    font-size: 0.8rem;
+    color: var(--ink-4);
+  }
+  .ftr__bottom p {
+    flex: 1;
+  }
+  .ftr__bottom .ftr__links {
+    gap: 1.75rem;
+    margin-right: 2.5rem;
+  }
+  .ftr__bottom .ftr__links a {
+    font-size: 0.66rem;
+  }
+  .ftr__up {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    transition: color var(--dur-2);
+  }
+  .ftr__up svg {
+    width: 9px;
+    height: 11px;
+    transition: transform var(--dur-3) var(--ease-out);
+  }
+  .ftr__up:hover {
+    color: var(--gold-hi);
+  }
+  .ftr__up:hover svg {
+    transform: translateY(-3px);
+  }
+
+  @media (max-width: 1100px) {
+    .ftr__bar {
+      grid-template-columns: 1fr auto;
+    }
+    .ftr__worlds {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .ftr {
+      padding-top: 4rem;
+    }
+    .orbit {
+      height: auto;
+    }
+    .orbit__path {
+      display: none;
+    }
+    .orbit__core {
+      position: relative;
+      padding-bottom: 0;
+    }
+    .orbit__core :global(.cbtn) {
+      width: 100%;
+    }
+    .orbit__core > div {
+      align-self: stretch;
+    }
+    .orbit__worlds {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1.5rem 0;
+      margin-top: 2.5rem;
+      padding-inline: var(--gutter);
+    }
+    .ow {
+      position: relative;
+      width: 33.333%;
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .ow__fan {
+      transform: scale(0.62);
+      margin-block: -2.4rem -1.6rem;
+    }
+    .ow__name {
+      font-size: 1.1rem;
+    }
+    /* the worlds are already above as medallions; the bar keeps only the logo and languages */
+    .ftr__bar {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--gold-faint);
+    }
+    .ftr__worlds {
+      display: none;
+    }
+    .ftr__bottom {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: start;
+      gap: 1.25rem 1rem;
+      margin-top: 1.5rem;
+      padding-block: 1.25rem 2rem;
+    }
+    .ftr__bottom .ftr__links {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      flex-wrap: wrap;
+      gap: 0.9rem 1.5rem;
+      margin-right: 0;
+    }
+    .ftr__bottom p {
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+  }
+</style>
+
+<script>
+  import { gsap, reduced, getLenis } from '~/scripts/core';
+
+  document.querySelector('[data-to-top]')?.addEventListener('click', () => {
+    const l = getLenis();
+    if (l) l.scrollTo(0, { duration: 2 });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // Worlds drift along the ellipse; the near side is larger and passes in front of the text.
+  const orbit = document.querySelector<HTMLElement>('[data-orbit]');
+  if (orbit) {
+    const items = [...orbit.querySelectorAll<HTMLElement>('.ow')];
+    let angle = 0;
+    let speed = 1;
+    let target = 1;
+    let visible = false;
+    new IntersectionObserver((en) => (visible = en[en.length - 1].isIntersecting)).observe(orbit);
+    items.forEach((it) => {
+      it.addEventListener('pointerenter', () => (target = 0));
+      it.addEventListener('pointerleave', () => (target = 1));
+      it.addEventListener('focus', () => (target = 0));
+      it.addEventListener('blur', () => (target = 1));
+    });
+    const place = () => {
+      if (window.innerWidth <= 760) return;
+      const W = orbit.clientWidth;
+      const H = orbit.clientHeight;
+      const rx = W * 0.44;
+      const ry = H * 0.4;
+      const cy = H * 0.56;
+      items.forEach((it, i) => {
+        const a = angle + (i * Math.PI * 2) / items.length;
+        const x = W / 2 + Math.cos(a) * rx;
+        const y = cy + Math.sin(a) * ry;
+        const depth = (Math.sin(a) + 1) / 2; // 0 far (top), 1 near (bottom)
+        const s = 0.72 + depth * 0.38;
+        it.style.transform = `translate3d(${(x - it.offsetWidth / 2).toFixed(1)}px, ${(y - 75 * s).toFixed(1)}px, 0) scale(${s.toFixed(3)})`;
+        it.style.zIndex = String(depth > 0.55 ? 4 : 2);
+        it.style.opacity = String(0.45 + depth * 0.55);
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    if (!reduced) {
+      gsap.ticker.add((_t, dms) => {
+        if (!visible) return;
+        speed += (target - speed) * 0.06;
+        angle += (Math.min(dms, 50) / 1000) * 0.12 * speed;
+        place();
+      });
+    }
+  }
+</script>

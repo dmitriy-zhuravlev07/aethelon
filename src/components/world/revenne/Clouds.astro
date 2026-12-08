@@ -1,0 +1,676 @@
+---
+/**
+ * How Revenne lives: a painted ceiling of the empire. A dawn sky across the whole width, drawn in code, with six
+ * clouds at different depths, each carrying a scene of imperial life (the author's paintings in
+ * assets/revenne/clouds/{id}.webp when they exist; until then soft luminous clouds generated here).
+ * On wide screens the sky is pinned while the reader scrolls: the camera comes down with the page from the
+ * ultramarine night to the pearl dawn, the clouds drift past in layers, and one cloud at a time comes forward with its text in a gilded
+ * cartouche, the others parting round it. A cloud, or its tab under the sky, can be chosen by hand at any time.
+ * On phones the sky is a band with the cartouche under it, and the camera moves to whichever cloud is chosen.
+ */
+import { getImage } from 'astro:assets';
+
+interface Item {
+  id: string;
+  title: string;
+  text: string;
+}
+interface Props {
+  title: string;
+  lead: string;
+  pick: string;
+  items: Item[];
+}
+const { title, lead, pick, items } = Astro.props;
+
+const art = import.meta.glob<ImageMetadata>('../../../assets/revenne/clouds/*.{png,webp}', { eager: true, import: 'default' });
+const artFor = (id: string) => Object.entries(art).find(([k]) => k.includes(`/${id}.`))?.[1];
+const imgs = await Promise.all(
+  items.map(async (it) => {
+    const src = artFor(it.id);
+    return src ? (await getImage({ src, width: Math.min(1536, src.width), format: 'webp', quality: 90 })).src : null;
+  }),
+);
+
+/* ---------- placeholder clouds: billows of soft puffs, lit from above, shadowed blue below ---------- */
+let seed = 1;
+const rnd = () => {
+  seed |= 0;
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const r1 = (n: number) => n.toFixed(1);
+const cloudSVG = (s: number, tint: string, shade: string, glow: string, scale = 1) => {
+  seed = s;
+  const puffs: string[] = [];
+  const row = (n: number, x0: number, x1: number, y: number, rmin: number, rmax: number, squash: number) => {
+    for (let k = 0; k < n; k++) {
+      const x = x0 + (x1 - x0) * (n === 1 ? 0.5 : k / (n - 1)) + (rnd() - 0.5) * 70;
+      const r = (rmin + rnd() * (rmax - rmin)) * scale;
+      const yy = y + (rnd() - 0.5) * 46;
+      puffs.push(`<ellipse cx='${r1(x)}' cy='${r1(yy)}' rx='${r1(r)}' ry='${r1(r * squash)}' fill='url(%23g)'/>`);
+    }
+  };
+  // back and highest first, so the front billows show their shadowed undersides over them
+  row(3, 560, 980, 420, 130, 180, 0.92);
+  row(6, 330, 1210, 525, 115, 165, 0.86);
+  row(8, 230, 1310, 630, 100, 145, 0.72);
+  row(5, 330, 1210, 700, 90, 125, 0.52);
+  const wisps = `<ellipse cx='${r1(230 + rnd() * 40)}' cy='690' rx='190' ry='34' fill='url(%23g)' opacity='0.7'/><ellipse cx='${r1(1300 - rnd() * 40)}' cy='684' rx='200' ry='30' fill='url(%23g)' opacity='0.7'/>`;
+  const body = puffs.join('') + wisps;
+  return `data:image/svg+xml,${`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1536 1024'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23fffbf4'/><stop offset='0.5' stop-color='${tint.replace('#', '%23')}'/><stop offset='1' stop-color='${shade.replace('#', '%23')}' stop-opacity='0.75'/></linearGradient><linearGradient id='u' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${shade.replace('#', '%23')}' stop-opacity='0'/><stop offset='1' stop-color='${shade.replace('#', '%23')}' stop-opacity='0.55'/></linearGradient><filter id='f' x='-10%25' y='-20%25' width='120%25' height='140%25'><feTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='3' seed='${s}'/><feDisplacementMap in='SourceGraphic' scale='70' xChannelSelector='R' yChannelSelector='G'/><feGaussianBlur stdDeviation='6'/></filter><filter id='h' x='-20%25' y='-40%25' width='140%25' height='180%25'><feGaussianBlur stdDeviation='42'/></filter></defs><g filter='url(%23h)' opacity='0.5'>${body}</g><g filter='url(%23f)'>${body}<ellipse cx='768' cy='690' rx='560' ry='70' fill='url(%23u)'/></g><ellipse cx='768' cy='450' rx='330' ry='130' fill='${glow.replace('#', '%23')}' opacity='0.32' filter='url(%23h)'/></svg>`.replace(/"/g, "'").replace(/</g, '%3C').replace(/>/g, '%3E')}`;
+};
+
+// each cloud's light: the top of the billow, the shadow under it, and a faint glow where the scene would be
+const LOOK: Record<string, [string, string, string, string]> = {
+  court: ['#f6e2c4', '#8f97bf', '#ffe2a8', '#e9cf9c'],
+  college: ['#e2e6f2', '#7f8cb8', '#f3e7cf', '#c9d2ea'],
+  soldiers: ['#dbe3f3', '#7686b6', '#e6eefc', '#b9c8ea'],
+  healers: ['#f2d6d0', '#9295bb', '#ffe4dc', '#ebc0bb'],
+  bringers: ['#f7ecd6', '#9198bc', '#fff0cc', '#f0dcae'],
+  masks: ['#ecccd2', '#868cb6', '#f6d4dc', '#e3b3bd'],
+};
+const lookOf = (id: string) => LOOK[id] ?? LOOK.court;
+const placeholders = items.map((it, i) => {
+  const [tint, shade, glow] = lookOf(it.id);
+  return cloudSVG(31 + i * 17, tint, shade, glow);
+});
+// small far clouds for depth: no scenes, just weather
+const FAR = [
+  { s: 7, tint: '#efe3d6', shade: '#8a93bd' },
+  { s: 13, tint: '#e6e2ee', shade: '#7f8ab7' },
+  { s: 23, tint: '#f1dcd6', shade: '#8d92ba' },
+].map((f) => cloudSVG(f.s, f.tint, f.shade, '#ffffff', 0.85));
+const farClouds = [
+  { v: 0, x: 0.08, y: -0.35, z: 0.22, w: 0.3, o: 0.45 },
+  { v: 1, x: 0.86, y: 0.15, z: 0.3, w: 0.26, o: 0.4 },
+  { v: 2, x: 0.52, y: 0.75, z: 0.18, w: 0.22, o: 0.35 },
+  { v: 1, x: 0.12, y: 1.35, z: 0.34, w: 0.3, o: 0.42 },
+  { v: 0, x: 0.9, y: 1.9, z: 0.24, w: 0.28, o: 0.38 },
+  { v: 2, x: 0.4, y: 2.45, z: 0.2, w: 0.2, o: 0.32 },
+  { v: 0, x: 0.06, y: 3.05, z: 0.3, w: 0.26, o: 0.36 },
+  { v: 1, x: 0.78, y: 3.6, z: 0.26, w: 0.3, o: 0.34 },
+  { v: 2, x: 0.3, y: 4.2, z: 0.22, w: 0.24, o: 0.3 },
+];
+const tints = items.map((it) => lookOf(it.id)[3]);
+---
+
+<section class="rv" data-rv data-tints={JSON.stringify(tints)}>
+  <header class="rv__head wrap">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="rv__lead" data-reveal data-reveal-delay="0.08">{lead}</p>
+  </header>
+
+  <div class="rv__track" data-rv-track>
+    <div class="rv__stage" data-rv-stage>
+      <div class="rv__view" data-rv-view>
+        <div class="rv__sky" aria-hidden="true">
+          <div class="rv__strip" data-rv-strip></div>
+          {[0.18, 0.5, 0.82].map((z, k) => <div class="rv__haze" data-rv-haze={z} style={`--k:${k}`} />)}
+          {
+            farClouds.map((c) => (
+              <img
+                class="rv__far"
+                src={FAR[c.v]}
+                alt=""
+                decoding="async"
+                data-rv-far
+                data-x={c.x}
+                data-y={c.y}
+                data-z={c.z}
+                data-w={c.w}
+                style={`opacity:${c.o}`}
+              />
+            ))
+          }
+        </div>
+        <div class="rv__clouds" data-rv-clouds>
+          {
+            items.map((_, i) => (
+              <div class="rv-cloud" data-rv-cloud={i} aria-hidden="true">
+                <img src={imgs[i] ?? placeholders[i]} alt="" decoding="async" draggable="false" />
+              </div>
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="rv__ui">
+        <div class="rv__cart" data-rv-cart style={`--rvpc:${tints[0]}`}>
+          <svg class="rv__orn" viewBox="0 0 320 34" aria-hidden="true">
+            <path d="M14 17 H118 M202 17 H306"></path>
+            <path d="M118 17 C130 17 134 9 141 8 C147 7 149 13 145 15 C142 16 140 13 142 12"></path>
+            <path d="M202 17 C190 17 186 9 179 8 C173 7 171 13 175 15 C178 16 180 13 178 12"></path>
+            <path d="M118 17 C130 17 134 25 141 26 C147 27 149 21 145 19 C142 18 140 21 142 22"></path>
+            <path d="M202 17 C190 17 186 25 179 26 C173 27 171 21 175 19 C178 18 180 21 178 22"></path>
+            <path class="rv__orn-dot" d="M8 17 L14 13 L20 17 L14 21 Z M300 17 L306 13 L312 17 L306 21 Z"></path>
+            <circle class="rv__orn-pearl" cx="160" cy="17" r="6.5"></circle>
+          </svg>
+          <div class="rv__panels" data-rv-panels>
+            {
+              items.map((it, i) => (
+                <div class:list={['rv-panel', i === 0 && 'is-on']} role="tabpanel" id={`rvc-panel-${it.id}`} aria-labelledby={`rvc-tab-${it.id}`} tabindex="0" data-rv-panel={i}>
+                  <h3 class="rv-panel__title">{it.title}</h3>
+                  <p class="rv-panel__text">{it.text}</p>
+                </div>
+              ))
+            }
+          </div>
+          <svg class="rv__orn rv__orn--low" viewBox="0 0 320 34" aria-hidden="true">
+            <path d="M70 17 H138 M182 17 H250"></path>
+            <path d="M138 17 C146 17 149 11 154 11 C158 11 159 15 156 16 M182 17 C174 17 171 11 166 11 C162 11 161 15 164 16"></path>
+            <circle class="rv__orn-pearl" cx="160" cy="17" r="3.5"></circle>
+          </svg>
+        </div>
+
+        <div class="rv__tabs" role="tablist" aria-label={pick} data-rv-tabs>
+          {
+            items.map((it, i) => (
+              <button
+                class="rv-tab"
+                type="button"
+                role="tab"
+                id={`rvc-tab-${it.id}`}
+                aria-controls={`rvc-panel-${it.id}`}
+                aria-selected={i === 0 ? 'true' : 'false'}
+                tabindex={i === 0 ? 0 : -1}
+                data-rv-tab={i}
+                style={`--c:${tints[i]}`}
+              >
+                <span class="rv-tab__pearl" aria-hidden="true" />
+                <span class="rv-tab__label">{it.title}</span>
+              </button>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  @property --rvpc {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: #e9cf9c;
+  }
+  /* the fades at the ends of the tab row on phones, registered so they can ease in and out */
+  @property --rvfl {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --rvfr {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  .rv {
+    padding-top: var(--section-y);
+    padding-bottom: calc(var(--section-y) * 0.6);
+  }
+  /* title and lead stacked and centred over the sky, as over the mechanics bentos */
+  .rv__head {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    margin-bottom: clamp(1rem, 2vw, 2rem);
+    text-align: center;
+  }
+  .rv__lead {
+    max-width: 40rem;
+    color: var(--ink-2);
+    text-wrap: balance;
+  }
+
+  /* the track gives the pinned sky its scroll; the stage is the sky itself, edge to edge */
+  .rv__track {
+    position: relative;
+    height: 620vh;
+  }
+  .rv__stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .rv__view {
+    position: absolute;
+    inset: 0;
+  }
+  /* the sky and its clouds melt into the page at the top and bottom, never a hard edge: the masks follow a
+     smoothstep curve (no kinks to read as a line), and the sky's lower fade is long, so the dawn is already
+     night again by the time it reaches the tabs */
+  .rv__sky,
+  .rv__clouds {
+    position: absolute;
+    inset: 0;
+  }
+  .rv__sky {
+    overflow: hidden;
+    pointer-events: none;
+    --fade: linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0) 0%,
+      rgb(0 0 0 / 0.03) 2.6%,
+      rgb(0 0 0 / 0.1) 5.2%,
+      rgb(0 0 0 / 0.22) 7.8%,
+      rgb(0 0 0 / 0.35) 10.4%,
+      rgb(0 0 0 / 0.5) 13%,
+      rgb(0 0 0 / 0.65) 15.6%,
+      rgb(0 0 0 / 0.78) 18.2%,
+      rgb(0 0 0 / 0.9) 20.8%,
+      rgb(0 0 0 / 0.97) 23.4%,
+      #000 26%,
+      #000 48%,
+      rgb(0 0 0 / 0.97) 53.2%,
+      rgb(0 0 0 / 0.9) 58.4%,
+      rgb(0 0 0 / 0.78) 63.6%,
+      rgb(0 0 0 / 0.65) 68.8%,
+      rgb(0 0 0 / 0.5) 74%,
+      rgb(0 0 0 / 0.35) 79.2%,
+      rgb(0 0 0 / 0.22) 84.4%,
+      rgb(0 0 0 / 0.1) 89.6%,
+      rgb(0 0 0 / 0.03) 94.8%,
+      rgb(0 0 0 / 0) 100%
+    );
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
+  }
+  .rv__clouds {
+    --fade: linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0) 0%,
+      rgb(0 0 0 / 0.1) 3.6%,
+      rgb(0 0 0 / 0.35) 7.2%,
+      rgb(0 0 0 / 0.65) 10.8%,
+      rgb(0 0 0 / 0.9) 14.4%,
+      #000 18%,
+      #000 70%,
+      rgb(0 0 0 / 0.9) 76%,
+      rgb(0 0 0 / 0.65) 82%,
+      rgb(0 0 0 / 0.35) 88%,
+      rgb(0 0 0 / 0.1) 94%,
+      rgb(0 0 0 / 0) 100%
+    );
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
+  }
+  /* night above, the pearl dawn below; the camera travels up this strip */
+  .rv__strip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 420%;
+    will-change: transform;
+    background:
+      radial-gradient(60% 9% at 50% 91%, rgb(255 236 206 / 0.7), transparent 70%),
+      radial-gradient(90% 14% at 30% 88%, rgb(240 196 190 / 0.4), transparent 70%),
+      radial-gradient(70% 10% at 75% 60%, rgb(120 140 220 / 0.18), transparent 70%),
+      linear-gradient(
+        180deg,
+        #05061a 0%,
+        #070a24 8%,
+        #0e1440 18%,
+        #1b2768 36%,
+        #2c3c96 52%,
+        #4a64b6 66%,
+        #93a9d6 76%,
+        #e2c6bc 86%,
+        #f2d6ba 92%,
+        #f6e6d2 100%
+      );
+  }
+  .rv__haze {
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    top: 0;
+    height: 46vh;
+    will-change: transform;
+    background: radial-gradient(50% 50% at 50% 50%, rgb(246 236 226 / 0.16), transparent 72%);
+  }
+  .rv__far {
+    position: absolute;
+    left: 0;
+    top: 0;
+    will-change: transform;
+    user-select: none;
+  }
+  .rv__clouds {
+    pointer-events: none;
+  }
+  .rv-cloud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    will-change: transform, opacity;
+    transform-origin: 50% 50%;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .rv-cloud img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    user-select: none;
+    filter: drop-shadow(0 24px 40px rgb(10 14 50 / 0.35));
+  }
+
+  /* ---------- the cartouche and the tabs, over the sky ---------- */
+  .rv__ui {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(29rem, 36vw));
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: clamp(1rem, 3vw, 3rem);
+    width: 100%;
+    max-width: var(--maxw);
+    margin-inline: auto;
+    padding: calc(var(--header-h, 76px) + 1.25rem) var(--gutter) clamp(1.5rem, 5vh, 3rem);
+    pointer-events: none;
+  }
+  .rv__cart {
+    --k: 18px;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    position: relative;
+    isolation: isolate;
+    padding: 1.35rem clamp(1.4rem, 2.4vw, 2.2rem) 1.1rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(246 230 189 / 0.8), rgb(139 111 62 / 0.35) 45%, rgb(246 230 189 / 0.6));
+    pointer-events: auto;
+    /* the cloud's colour is a registered property, so the glow and the pearl change hue gently */
+    transition: --rvpc 1.1s var(--ease-in-out);
+  }
+  .rv__cart::before {
+    --kk: calc(var(--k) - 0.6px);
+    content: '';
+    position: absolute;
+    inset: 1.5px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(90% 45% at 50% 0%, color-mix(in srgb, var(--rvpc) 18%, transparent), transparent 75%),
+      linear-gradient(172deg, rgb(20 26 66 / 0.96), rgb(8 10 28 / 0.97));
+  }
+  /* a second, inner gilt line, as on a carved frame */
+  .rv__cart::after {
+    --kk: calc(var(--k) - 4px);
+    content: '';
+    position: absolute;
+    inset: 6px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    box-shadow: inset 0 0 0 1px rgb(220 191 130 / 0.22);
+    pointer-events: none;
+  }
+  .rv__orn {
+    display: block;
+    width: min(17rem, 80%);
+    margin: 0 auto 0.9rem;
+    overflow: visible;
+  }
+  .rv__orn--low {
+    width: min(12rem, 60%);
+    margin: 1rem auto 0;
+  }
+  .rv__orn path {
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+  }
+  .rv__orn .rv__orn-dot {
+    fill: var(--gold);
+    stroke: none;
+  }
+  .rv__orn-pearl {
+    fill: var(--rvpc);
+    stroke: var(--gold-hi);
+    stroke-width: 1.2;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rvpc) 80%, transparent));
+  }
+  .rv__panels {
+    display: grid;
+  }
+  /* the text crossfades with its cloud: the old one drifts up and mists over, the new one rises in a beat later */
+  .rv-panel {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(3px);
+    transition:
+      opacity 0.6s var(--ease-in-out),
+      transform 0.9s var(--ease-in-out),
+      filter 0.6s var(--ease-in-out),
+      visibility 0s 0.6s;
+  }
+  .rv-panel.is-out {
+    transform: translateY(-10px);
+  }
+  .rv-panel.is-on {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition:
+      opacity 0.85s 0.3s var(--ease-in-out),
+      transform 1.1s 0.25s var(--ease-out),
+      filter 0.85s 0.3s var(--ease-in-out),
+      visibility 0s;
+  }
+  .rv-panel:focus-visible {
+    outline: 1px solid var(--gold-line);
+    outline-offset: 6px;
+  }
+  .rv-panel__title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.75rem, 1.25rem + 1.1vw, 2.35rem);
+    line-height: 1.05;
+    color: var(--ink-1);
+    text-align: left;
+    text-wrap: balance;
+    margin-bottom: 0.8rem;
+  }
+  .rv-panel__text {
+    color: var(--ink-2);
+    font-size: 1rem;
+    line-height: 1.64;
+    text-wrap: pretty;
+  }
+
+  .rv__tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    pointer-events: auto;
+  }
+  .rv-tab {
+    --k: 8px;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: 1.05rem;
+    min-height: 44px;
+    padding: 0.4rem 1rem 0.4rem 1rem;
+    color: var(--ink-2);
+    font-size: 0.86rem;
+    line-height: 1.2;
+    text-align: left;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gold-line);
+    transition:
+      color var(--dur-2),
+      background var(--dur-2);
+  }
+  .rv-tab::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(170deg, rgb(20 25 60 / 0.94), rgb(9 11 30 / 0.96));
+  }
+  .rv-tab:hover {
+    color: var(--ink-1);
+  }
+  .rv-tab[aria-selected='true'] {
+    color: var(--ink-1);
+    background: linear-gradient(160deg, rgb(246 230 189 / 0.8), rgb(139 111 62 / 0.35) 50%, rgb(246 230 189 / 0.6));
+  }
+  .rv-tab[aria-selected='true']::before {
+    background:
+      radial-gradient(80% 140% at 0% 50%, color-mix(in srgb, var(--c) 24%, transparent), transparent 70%),
+      linear-gradient(170deg, rgb(24 30 70 / 0.96), rgb(10 12 32 / 0.97));
+  }
+  .rv-tab:focus-visible {
+    outline: 2px solid var(--gold-hi);
+    outline-offset: 2px;
+  }
+  .rv-tab__pearl {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fffaf0, var(--c) 60%, color-mix(in srgb, var(--c) 60%, #2c3c96));
+    box-shadow: 0 0 0 1.5px rgb(220 191 130 / 0.55);
+    opacity: 0.8;
+    transition:
+      opacity var(--dur-2),
+      box-shadow var(--dur-2);
+  }
+  .rv-tab[aria-selected='true'] .rv-tab__pearl {
+    opacity: 1;
+    box-shadow:
+      0 0 0 1.5px var(--gold),
+      0 0 12px 2px color-mix(in srgb, var(--c) 70%, transparent);
+  }
+
+  /* ---------- phones: no pinning; the sky is a band, then the tabs, then the cartouche ---------- */
+  @media (max-width: 900px) {
+    .rv__track {
+      height: auto;
+    }
+    .rv__stage {
+      position: relative;
+      height: auto;
+      overflow: visible;
+    }
+    /* a compact band, just tall enough for the chosen cloud, which sits low in it, right over the tabs */
+    .rv__head {
+      margin-bottom: 0;
+    }
+    .rv__view {
+      position: relative;
+      height: clamp(250px, 76vw, 430px);
+      overflow: hidden;
+    }
+    /* the band is short: the clouds fade only at its very edges, so the chosen one is never cut by the mask */
+    .rv__clouds {
+      --fade: linear-gradient(180deg, rgb(0 0 0 / 0) 0%, #000 7%, #000 94%, rgb(0 0 0 / 0) 100%);
+    }
+    .rv__ui {
+      position: relative;
+      inset: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      padding: 0 var(--gutter);
+    }
+    .rv__tabs {
+      order: -1;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-inline: calc(var(--gutter) * -1);
+      padding: 2px var(--gutter);
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--gutter);
+    }
+    .rv__tabs::-webkit-scrollbar {
+      display: none;
+    }
+    /* the row melts into the page on whichever side still hides tabs, never a hard cut at the screen edge */
+    .rv__tabs {
+      --rvfl: 0px;
+      --rvfr: 0px;
+      -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0.55) calc(var(--rvfl) * 0.45), #000 var(--rvfl), #000 calc(100% - var(--rvfr)), rgb(0 0 0 / 0.55) calc(100% - var(--rvfr) * 0.45), rgb(0 0 0 / 0) 100%);
+      mask-image: linear-gradient(90deg, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0.55) calc(var(--rvfl) * 0.45), #000 var(--rvfl), #000 calc(100% - var(--rvfr)), rgb(0 0 0 / 0.55) calc(100% - var(--rvfr) * 0.45), rgb(0 0 0 / 0) 100%);
+      transition:
+        --rvfl 0.35s var(--ease-in-out),
+        --rvfr 0.35s var(--ease-in-out);
+    }
+    .rv__tabs.has-l {
+      --rvfl: 3rem;
+    }
+    .rv__tabs.has-r {
+      --rvfr: 3rem;
+    }
+    .rv-tab {
+      flex: none;
+      max-width: 13rem;
+      scroll-snap-align: start;
+    }
+    .rv__cart {
+      width: 100%;
+      max-width: 34rem;
+      margin-inline: auto;
+    }
+    /* the cartouche is as tall as its own text: only the chosen panel is in the flow, the others lie over it
+       while they fade; the script eases the height from one text to the next */
+    .rv__panels {
+      position: relative;
+    }
+    .rv-panel:not(.is-on) {
+      position: absolute;
+      inset: 0 0 auto;
+    }
+  }
+
+  /* without motion the sky simply sits there; clouds are chosen by hand */
+  @media (prefers-reduced-motion: reduce) {
+    .rv__track {
+      height: auto;
+    }
+    .rv__stage {
+      position: relative;
+      height: min(100vh, 920px);
+    }
+    .rv-panel,
+    .rv-panel.is-on,
+    .rv-panel.is-out {
+      transform: none;
+      filter: none;
+      transition: none;
+    }
+    .rv__cart {
+      transition: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) and (max-width: 900px) {
+    .rv__stage {
+      height: auto;
+    }
+  }
+</style>
+
+<script>
+  import { initClouds } from '~/scripts/world/revenne-clouds';
+  document.querySelectorAll<HTMLElement>('[data-rv]').forEach(initClouds);
+</script>

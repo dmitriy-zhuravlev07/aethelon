@@ -1,0 +1,105 @@
+---
+/**
+ * The four store buttons under a cycle. The books are a concept, so a button opens the store modal
+ * (components/StoreModal.astro) instead of a shop page.
+ */
+import type { WorldSlug } from '~/data/worlds';
+// the stores' own logos, painted in the interface gold through a mask
+import amazon from '~/assets/stores/amazon.svg';
+import appleBooks from '~/assets/stores/apple-books.webp';
+import kobo from '~/assets/stores/kobo.svg';
+import audible from '~/assets/stores/audible.svg';
+
+interface Props {
+  stores: string[];
+  world: WorldSlug;
+  /** the cycle's name, said in the modal */
+  cycle: string;
+}
+const { stores, world, cycle } = Astro.props;
+const logos: Record<string, { src: string; w: number }> = {
+  Amazon: { src: amazon.src, w: 20 },
+  'Apple Books': { src: appleBooks.src, w: 20 },
+  Kobo: { src: kobo.src, w: 34 },
+  Audible: { src: audible.src, w: 22 },
+};
+---
+
+<ul class="stores">
+  {
+    stores.map((s) => (
+      <li>
+        <button type="button" class="store" data-store={s} data-world={world} data-cycle={cycle} aria-haspopup="dialog">
+          {logos[s] && <span class="store__logo" aria-hidden="true" style={`--logo:url('${logos[s].src}');--w:${logos[s].w}px`} />}
+          {s}
+        </button>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .stores {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .store {
+    --k: 9px;
+    --kk: var(--k);
+    --edge: var(--gold-line);
+    --body: rgb(214 164 98 / 0.05);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    width: 100%;
+    height: 46px;
+    padding: 0 0.8rem;
+    color: var(--ink-1);
+    font-size: 0.88rem;
+    white-space: nowrap;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: var(--edge);
+    transition:
+      background-color var(--dur-2),
+      box-shadow var(--dur-2),
+      color var(--dur-2);
+  }
+  .store::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(var(--body), var(--body)), var(--void-1);
+    transition: background-color var(--dur-2);
+  }
+  .store__logo {
+    flex: none;
+    width: var(--w, 20px);
+    height: 20px;
+    background: var(--gold);
+    -webkit-mask: var(--logo) center / contain no-repeat;
+    mask: var(--logo) center / contain no-repeat;
+    transition: background-color var(--dur-2);
+  }
+  .store:hover .store__logo,
+  .store:focus-visible .store__logo {
+    background: var(--gold-hi);
+  }
+  .store:hover,
+  .store:focus-visible {
+    --edge: var(--gold);
+    --body: rgb(214 164 98 / 0.12);
+    color: var(--gold-hi);
+  }
+  @media (max-width: 899px) {
+    .stores {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

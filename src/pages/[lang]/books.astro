@@ -1,0 +1,15 @@
+---
+import Base from '~/layouts/Base.astro';
+import Bookcase from '~/components/books/Bookcase.astro';
+import { locales, t, type Locale } from '~/i18n';
+
+export function getStaticPaths() {
+  return locales.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Locale;
+const d = t(lang);
+---
+
+<Base lang={lang} title={d.books.meta.title} description={d.books.meta.description} orbit={false}>
+  <Bookcase lang={lang} />
+</Base>

@@ -1,0 +1,204 @@
+/* ─────────────────────────────────────────────────────────────
+   Aethelon design tokens v2
+   Deep space, warm parchment type, one metal: gold.
+   World colours are tints, never the main UI accent.
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  /* Space */
+  --void-0: #04050b;
+  --void-1: #080a13;
+  --void-2: #0e1120;
+  --void-3: #151a2c;
+
+  /* Ink */
+  --ink-1: #f1e8d6;
+  --ink-2: #bfb5a3;
+  --ink-3: #847c6e;
+  --ink-4: #4d4840;
+
+  /* Gold — the only UI metal */
+  --gold: #d7b26c;
+  --gold-hi: #f6dfa8;
+  --gold-lo: #8c6f3e;
+  --gold-line: rgb(215 178 108 / 0.3);
+  --gold-faint: rgb(215 178 108 / 0.12);
+  --gilt: linear-gradient(180deg, #fbe7b5 0%, #d7b26c 48%, #9c7a41 100%);
+
+  /* Source light */
+  --source: #f6dfa8;
+
+  /* Worlds */
+  --ossmark: #e8964a;
+  --ylmara: #86d39b;
+  --twain: #a9a2ee;
+  --revenne: #f0aebd;
+  --altessa: #7ec8f0;
+
+  --tint: var(--gold);
+
+  /* Type */
+  --font-display: 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, serif;
+  /* serif for headings only; everything else is Jost */
+  --font-text: 'Jost Variable', 'Jost', system-ui, sans-serif;
+  --font-caps: 'Jost Variable', 'Jost', system-ui, sans-serif;
+
+  --fs-d1: clamp(3.25rem, 1.8rem + 5.4vw, 7.75rem);
+  --fs-d2: clamp(2.5rem, 1.6rem + 3.2vw, 5rem);
+  --fs-d3: clamp(1.9rem, 1.4rem + 1.7vw, 3.1rem);
+  --fs-d4: clamp(1.4rem, 1.2rem + 0.8vw, 2rem);
+  --fs-lead: clamp(1.125rem, 1.05rem + 0.35vw, 1.35rem);
+  --fs-body: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
+  --fs-small: 0.9rem;
+  --fs-label: 0.72rem;
+
+  --lh-tight: 0.9;
+  --lh-display: 1.02;
+  --lh-body: 1.55;
+
+  --tracking-caps: 0.24em;
+
+  /* Space: a 4px base with a tight middle and generous only where it earns it */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: 6.5rem;
+
+  --gutter: clamp(1.5rem, 0.8rem + 2.6vw, 3.5rem);
+  --section-y: clamp(3.5rem, 2rem + 5vw, 7.5rem);
+  --maxw: 1400px;
+  --measure: 34rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-snap: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --dur-1: 160ms;
+  --dur-2: 320ms;
+  --dur-3: 640ms;
+  --dur-4: 1100ms;
+
+  --header-h: 76px;
+  --frame: clamp(10px, 1.4vw, 22px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 1ms;
+    --dur-2: 1ms;
+    --dur-3: 1ms;
+    --dur-4: 1ms;
+  }
+}
+
+/* ── World themes ──────────────────────────────────────────
+   A world page keeps the dark interface but shifts its air and its metal.
+   Ossmark: soot instead of the void, brass instead of pale gold. */
+.theme-ossmark {
+  --void-0: #080706;
+  --void-1: #0e0c0a;
+  --void-2: #16130f;
+  --void-3: #201b15;
+  --ink-1: #f0e6d6;
+  --ink-2: #c2b5a2;
+  --ink-3: #887b69;
+  --gold: #d6a462;
+  --gold-hi: #f4d4a2;
+  --gold-lo: #8a6236;
+  --gold-line: rgb(214 164 98 / 0.3);
+  --gold-faint: rgb(214 164 98 / 0.12);
+  --gilt: linear-gradient(180deg, #f8dcae 0%, #d6a462 48%, #8a6236 100%);
+  --plate: linear-gradient(170deg, #1a1612, #0b0907);
+}
+/* Revenne: an imperial night. Deep ultramarine air, gold kept as the metal, pearl and a pale rose as tints. */
+.theme-revenne {
+  --void-0: #05061a;
+  --void-1: #0a0c22;
+  --void-2: #10142e;
+  --void-3: #181d3c;
+  --ink-1: #efece6;
+  --ink-2: #bdbbc2;
+  --ink-3: #82818e;
+  --gold: #dcbf82;
+  --gold-hi: #f6e6bd;
+  --gold-lo: #8b6f3e;
+  --gold-line: rgb(220 191 130 / 0.3);
+  --gold-faint: rgb(220 191 130 / 0.12);
+  --gilt: linear-gradient(180deg, #faebc4 0%, #dcbf82 48%, #8b6f3e 100%);
+  --plate: linear-gradient(170deg, #141933, #080a1a);
+  --pearl: #ece6da;
+  --rose: #e8bab6;
+  --ultra: #2c3c96;
+  --dawn: #f2d4b4;
+}
+/* Altessa: the high sky. Deep azure above, a sunlit sea of clouds below; gold kept as the metal,
+   sky azure, terracotta, sail ochre and pale crystal violet as tints only. */
+.theme-altessa {
+  --void-0: #040a17;
+  --void-1: #08111f;
+  --void-2: #0e1a2c;
+  --void-3: #16243a;
+  --ink-1: #eef0ee;
+  --ink-2: #b9c0c6;
+  --ink-3: #7c8792;
+  --gold: #dcbd7e;
+  --gold-hi: #f6e5b8;
+  --gold-lo: #8a6c3a;
+  --gold-line: rgb(220 189 126 / 0.3);
+  --gold-faint: rgb(220 189 126 / 0.12);
+  --gilt: linear-gradient(180deg, #faebc2 0%, #dcbd7e 48%, #8a6c3a 100%);
+  --plate: linear-gradient(170deg, #111d30, #070d18);
+  --azure: #7fc4ec;
+  --terra: #c8764e;
+  --ochre: #dcae66;
+  --crystal: #c2b4ea;
+  --cloud: #f1ece2;
+}
+/* Twain: a long twilight. Slate-blue air, candle-gold kept as the metal, silver and a little dusk violet as tints. */
+.theme-twain {
+  --void-0: #07080d;
+  --void-1: #0c0e16;
+  --void-2: #131620;
+  --void-3: #1b1f2c;
+  --ink-1: #ece8e2;
+  --ink-2: #b8b4b6;
+  --ink-3: #7f7b84;
+  --gold: #d9b675;
+  --gold-hi: #f4e2b4;
+  --gold-lo: #86683a;
+  --gold-line: rgb(217 182 117 / 0.3);
+  --gold-faint: rgb(217 182 117 / 0.12);
+  --gilt: linear-gradient(180deg, #f8e8bf 0%, #d9b675 48%, #86683a 100%);
+  --plate: linear-gradient(170deg, #161a25, #090a10);
+  --silver: #c8d2e4;
+  --slate: #4c5b7a;
+  --dusk: #7a6a96;
+  --candle: #f0c478;
+}
+/* Ylmara: the night of a living forest. Near-black green air, pale gold kept as the metal,
+   and the three glows of the world's night: teal, amber and a little fuchsia. */
+.theme-ylmara {
+  --void-0: #050807;
+  --void-1: #090d0b;
+  --void-2: #0f1612;
+  --void-3: #16201a;
+  --ink-1: #e8eddf;
+  --ink-2: #b4bfae;
+  --ink-3: #7d8a79;
+  --gold: #d3bb7a;
+  --gold-hi: #f1e2ad;
+  --gold-lo: #7f6b3d;
+  --gold-line: rgb(211 187 122 / 0.3);
+  --gold-faint: rgb(211 187 122 / 0.12);
+  --gilt: linear-gradient(180deg, #f6e8b8 0%, #d3bb7a 48%, #7f6b3d 100%);
+  --plate: linear-gradient(170deg, #121a15, #070b09);
+  --bio-teal: #6fd6c4;
+  --bio-amber: #f0b25c;
+  --bio-fuchsia: #e070b8;
+  --moss: #8fcf7c;
+}

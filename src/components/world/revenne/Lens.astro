@@ -1,0 +1,135 @@
+---
+/**
+ * The Will of Revenne is Memory, and its power gathers in sleep, in the Reverie. The stage is a palace bedroom at
+ * night; the pointer carries a dream lens, and under it the same room shows in the Reverie. Press and hold to widen
+ * the lens. The pair of pictures comes from the author (src/assets/revenne/lens/waking.webp and reverie.webp, the same
+ * frame); until both exist the room is painted in code.
+ */
+import { getImage } from 'astro:assets';
+import type { LensContent } from '~/i18n/revenne/lens.en';
+type Props = LensContent;
+const { title, text, hint, stage, label, grip } = Astro.props;
+
+const files = import.meta.glob<ImageMetadata>('../../../assets/revenne/lens/*.{png,jpg,webp}', { eager: true, import: 'default' });
+const pick = (name: string) => Object.entries(files).find(([p]) => p.includes(`/${name}.`))?.[1];
+const wakingImg = pick('waking');
+const reverieImg = pick('reverie');
+const both = wakingImg && reverieImg;
+// The lens reveals one frame over the other, so both are encoded exactly alike (same size, format and quality):
+// the pixels they share stay identical to the eye, at a fraction of the original PNGs' weight.
+const enc = async (img: ImageMetadata) => (await getImage({ src: img, width: Math.min(img.width, 1600), format: 'webp', quality: 90 })).src;
+const waking = both ? await enc(wakingImg) : undefined;
+const reverie = both ? await enc(reverieImg) : undefined;
+---
+
+<section class="lens wrap" data-lens data-waking={waking} data-reverie={reverie}>
+  <div class="lens__text">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="lens__p" data-reveal data-reveal-delay="0.08">{text}</p>
+    <p class="lens__hint" data-reveal data-reveal-delay="0.12">{hint}</p>
+  </div>
+
+  <div class="lens__stage" data-lens-stage data-reveal tabindex="0" role="group" aria-label={grip} data-cursor-color="#ece6da">
+    <canvas role="img" aria-label={stage}></canvas>
+    <span class="lens__label" aria-hidden="true" data-lens-label>{label}</span>
+  </div>
+</section>
+
+<style>
+  .lens {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    align-items: center;
+    gap: 3rem clamp(2.5rem, 6vw, 7rem);
+    padding-block: var(--section-y);
+  }
+  .lens__text {
+    display: grid;
+    gap: 1.1rem;
+  }
+  .lens__p {
+    color: var(--ink-2);
+    max-width: 34rem;
+  }
+  .lens__hint {
+    max-width: 34rem;
+    margin-top: 0.4rem;
+    color: var(--ink-3);
+    font-size: 0.92rem;
+    text-align: left;
+  }
+
+  /* the room, under a cut corner like every plate on the site */
+  .lens__stage {
+    --k: 14px;
+    position: relative;
+    aspect-ratio: 3 / 2;
+    width: min(100%, 780px);
+    justify-self: center;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: #05061a;
+    cursor: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lens__stage::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    clip-path: inherit;
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+  }
+  .lens__stage:focus {
+    outline: none;
+  }
+  .lens__stage:focus-visible::after {
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+  .lens__stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .lens__label {
+    position: absolute;
+    left: 50%;
+    top: 20%;
+    transform: translate(-50%, -100%);
+    color: var(--pearl);
+    font-size: 0.64rem;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow:
+      0 0 8px #05061a,
+      0 0 2px #05061a;
+  }
+
+  @media (max-width: 899px) {
+    .lens {
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+    }
+    .lens__text {
+      display: contents;
+    }
+    .lens__stage {
+      order: 1;
+      margin-block: 0.4rem 0;
+    }
+    .lens__hint {
+      order: 2;
+      margin-top: 0;
+    }
+  }
+</style>
+
+<script>
+  import { initLens } from '~/scripts/world/revenne-lens';
+  document.querySelectorAll<HTMLElement>('[data-lens]').forEach(initLens);
+</script>

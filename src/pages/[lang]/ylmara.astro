@@ -1,0 +1,53 @@
+---
+import Base from '~/layouts/Base.astro';
+import WorldHero from '~/components/world/WorldHero.astro';
+import Scroll from '~/components/world/ylmara/Scroll.astro';
+import Glade from '~/components/world/ylmara/Glade.astro';
+import LivingMap from '~/components/world/ylmara/LivingMap.astro';
+import Resonance from '~/components/world/ylmara/Resonance.astro';
+import Tuning from '~/components/world/ylmara/Tuning.astro';
+import WorldFaces from '~/components/world/WorldFaces.astro';
+import WorldCycle from '~/components/world/WorldCycle.astro';
+import WorldNext from '~/components/world/WorldNext.astro';
+import { locales, t, url, worldName, type Locale } from '~/i18n';
+import { worlds, worldBySlug } from '~/data/worlds';
+import { cycleByWorld } from '~/data/books';
+
+export function getStaticPaths() {
+  return locales.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Locale;
+const d = t(lang);
+const p = d.pages.ylmara;
+const world = worldBySlug.ylmara;
+// the next world in the order of the weave
+const next = worlds[(worlds.indexOf(world) + 1) % worlds.length];
+---
+
+<Base lang={lang} title={worldName(lang, world.slug)} description={p.meta.description} tint={world.accent} theme="ylmara">
+  <WorldHero lang={lang} world={world} will={d.worlds.ylmara.will} line={p.hero.line} />
+  <Scroll {...p.scroll} />
+  <Glade {...p.glade} />
+  <LivingMap {...p.map} />
+  <Resonance {...p.resonance} />
+  <Tuning t={p.tuning} />
+  <WorldFaces lang={lang} world="ylmara" title={p.faces.title} lead={p.faces.lead} people={p.faces.people} />
+  <WorldCycle
+    lang={lang}
+    cycle={cycleByWorld.ylmara}
+    plot={p.cycle.plot}
+    blurbs={p.cycle.books.map((b) => b.blurb)}
+    read={p.cycle.read}
+    stores={p.cycle.stores}
+    bookWord={p.cycle.book}
+    accent={world.accent}
+  />
+  <WorldNext lang={lang} world={next} line={d.worlds[next.slug].line} label={p.next.label} href={url(lang, next.slug)} />
+</Base>
+
+<script>
+  // the world's own sky behind the page (layouts/Base.astro draws the canvas)
+  import { initYlmaraBg } from '~/scripts/world/ylmara-bg';
+  const sky = document.querySelector<HTMLCanvasElement>('[data-worldbg="ylmara"]');
+  if (sky) initYlmaraBg(sky);
+</script>

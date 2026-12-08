@@ -1,0 +1,162 @@
+---
+/**
+ * A gilded plaque: faceted corners and a double gold frame, like a setting for a stone.
+ * Hover is slow and quiet: the frame warms, a soft light rises from inside, a glint drifts across.
+ */
+interface Props {
+  href: string;
+  size?: 'sm' | 'md';
+  class?: string;
+}
+const { href, size = 'md', class: cls } = Astro.props;
+---
+
+<a class:list={['cbtn', `cbtn--${size}`, cls]} href={href}>
+  <span class="cbtn__frame" aria-hidden="true"></span>
+  <span class="cbtn__body" aria-hidden="true"></span>
+  <span class="cbtn__line" aria-hidden="true"></span>
+  <span class="cbtn__core" aria-hidden="true">
+    <span class="cbtn__light"></span>
+    <span class="cbtn__glint"></span>
+  </span>
+  <span class="cbtn__text"><slot /></span>
+</a>
+
+<style>
+  .cbtn {
+    --h: 48px;
+    --c: 9px; /* corner facet */
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--h);
+    padding: 0 1.9rem;
+    font-family: var(--font-caps);
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--gold-hi);
+    white-space: nowrap;
+    isolation: isolate;
+    transition:
+      color 0.7s var(--ease-out),
+      text-shadow 0.7s var(--ease-out);
+  }
+  .cbtn--sm {
+    --h: 42px;
+    --c: 8px;
+    padding: 0 1.5rem;
+    font-size: 0.7rem;
+  }
+  .cbtn__frame,
+  .cbtn__body,
+  .cbtn__line,
+  .cbtn__core {
+    position: absolute;
+    clip-path: polygon(
+      var(--k) 0,
+      calc(100% - var(--k)) 0,
+      100% var(--k),
+      100% calc(100% - var(--k)),
+      calc(100% - var(--k)) 100%,
+      var(--k) 100%,
+      0 calc(100% - var(--k)),
+      0 var(--k)
+    );
+  }
+  /* outer gold edge */
+  .cbtn__frame {
+    --k: var(--c);
+    inset: 0;
+    z-index: -4;
+    background: linear-gradient(180deg, #f6dfa8 0%, #8c6f3e 50%, #e9c98a 100%);
+    opacity: 0.7;
+    transition: opacity 0.7s var(--ease-out);
+  }
+  /* dark body */
+  .cbtn__body {
+    --k: calc(var(--c) - 0.4px);
+    inset: 1px;
+    z-index: -3;
+    background: #0b0e19;
+  }
+  /* inner hairline, the second ring of the setting */
+  .cbtn__line {
+    --k: calc(var(--c) - 1.6px);
+    inset: 4px;
+    z-index: -2;
+    background: linear-gradient(180deg, rgb(246 223 168 / 0.5), rgb(140 111 62 / 0.4));
+    opacity: 0.55;
+    transition: opacity 0.7s var(--ease-out);
+  }
+  .cbtn__core {
+    --k: calc(var(--c) - 2px);
+    inset: 5px;
+    z-index: -1;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgb(246 223 168 / 0.08), transparent 60%),
+      linear-gradient(180deg, #141a2e, #090b15);
+  }
+  .cbtn__light {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    bottom: -60%;
+    height: 120%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(246 223 168 / 0.4), rgb(215 178 108 / 0.12) 55%, transparent);
+    opacity: 0;
+    transform: translateY(30%) scale(0.8);
+    transition:
+      opacity 0.8s var(--ease-out),
+      transform 0.9s var(--ease-out);
+  }
+  .cbtn__glint {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -50%;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgb(255 248 230 / 0.16), transparent);
+    transform: skewX(-18deg);
+    transition: left 1.4s var(--ease-out);
+  }
+  .cbtn__text {
+    position: relative;
+  }
+
+  .cbtn:hover,
+  .cbtn:focus-visible {
+    color: #fff4d8;
+    text-shadow: 0 0 14px rgb(246 223 168 / 0.6);
+  }
+  .cbtn:hover .cbtn__frame,
+  .cbtn:focus-visible .cbtn__frame {
+    opacity: 1;
+  }
+  .cbtn:hover .cbtn__line,
+  .cbtn:focus-visible .cbtn__line {
+    opacity: 1;
+  }
+  .cbtn:hover .cbtn__light,
+  .cbtn:focus-visible .cbtn__light {
+    opacity: 1;
+    transform: none;
+  }
+  .cbtn:hover .cbtn__glint,
+  .cbtn:focus-visible .cbtn__glint {
+    left: 120%;
+  }
+  .cbtn:focus-visible {
+    outline: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cbtn,
+    .cbtn * {
+      transition: none !important;
+    }
+  }
+</style>

@@ -1,0 +1,938 @@
+---
+/**
+ * How Ossmark lives: the whole world in one morning paper, opened as a spread.
+ * The left page is the front: masthead, dateline, the lead story on how the country is run and an engraving
+ * of a city hung over a chasm. The right page carries the columns (who is who, trade, faith, daily life,
+ * unrest) and the small ads. The paper is old and has been crumpled once: the author's paper texture,
+ * a little foxing, deckled edges.
+ * On wide screens the paper first lies folded, back up; when the section comes into view the front page
+ * is turned over to the left like a real leaf: it is cut into thin strips that rotate one after another,
+ * so the sheet bends as it turns, throws a shadow on the page beneath and settles flat.
+ * The paper itself does not follow the pointer: repainting it on every move was far too heavy.
+ */
+import paperTexture from '~/assets/paper/crumpled.webp';
+
+interface Props {
+  title: string;
+  paper: { name: string; edition: string; motto: string; price: string; vol: string; place: string; inside: string };
+  story: { head: string; deck: string; cut: string; text: string };
+  columns: { head: string; text: string }[];
+  ads: string[];
+}
+const { title, paper, story, columns, ads } = Astro.props;
+// a pointing hand, as in old small ads
+const hand = 'M1 6 H5 V14 H1 Z M5 7 Q7.5 5.5 10 6 H21 Q23 6 23 8 Q23 10 21 10 H14 M14 10 Q15.6 10 15.6 11.6 Q15.6 13.2 14 13.2 H12.6 Q13.8 13.4 13.8 14.6 Q13.8 16 12.2 16 H8.5 Q6.5 16 5 14.5';
+
+// slightly uneven paper edges on the three outer sides of each page; the spine stays straight
+const deckle = (side: 'l' | 'r') => {
+  let k = side === 'l' ? 11 : 29;
+  const r = () => {
+    k = (k * 9301 + 49297) % 233280;
+    return k / 233280;
+  };
+  const n = 28;
+  const j = () => (0.4 + r() * 2.2).toFixed(1);
+  const top: string[] = [];
+  const bottom: string[] = [];
+  const outer: string[] = [];
+  for (let i = 0; i <= n; i++) {
+    const p = ((i / n) * 100).toFixed(2);
+    top.push(`${p}% ${j()}px`);
+    bottom.push(`${p}% calc(100% - ${j()}px)`);
+  }
+  for (let i = 1; i < n; i++) {
+    const p = ((i / n) * 100).toFixed(2);
+    outer.push(side === 'l' ? `${j()}px ${p}%` : `calc(100% - ${j()}px) ${p}%`);
+  }
+  const pts =
+    side === 'l'
+      ? [...top.slice(0, -1), '100% 0', '100% 100%', ...bottom.slice(0, -1).reverse(), ...outer.reverse()]
+      : ['0 0', ...top.slice(1), ...outer, ...bottom.slice(1).reverse(), '0 100%'];
+  return `polygon(${pts.join(', ')})`;
+};
+---
+
+<section class="gz wrap" aria-label={title} data-gz style={`--paper-img:url('${paperTexture.src}')`}>
+  <div class="gz__stage" data-gz-stage>
+    <article class="spread" data-gz-spread aria-label={paper.name}>
+      <!-- the front page -->
+      <div class="page page--l" data-gz-page="l" style={`--deckle:${deckle('l')}`}>
+        <div class="page__in" data-gz-in>
+          <div class="mast">
+            <p class="mast__ear">{paper.motto}</p>
+            <div class="mast__name" aria-hidden="true">
+              <span class="mast__the">
+                <span class="mast__flourish"></span>
+                <svg class="mast__seal" viewBox="-14 -14 28 28">
+                  <circle r="11"></circle>
+                  <circle r="8.2"></circle>
+                  {Array.from({ length: 16 }, (_, i) => <path d="M0 -11 V-13" transform={`rotate(${i * 22.5})`} />)}
+                  <path d="M0 -6 L3.6 -1.5 L2.6 4 L0 6.4 L-2.6 4 L-3.6 -1.5 Z M-3.6 -1.5 H3.6" />
+                </svg>
+                <span class="mast__flourish mast__flourish--r"></span>
+              </span>
+              <span class="mast__word">{paper.name}</span>
+            </div>
+            <p class="mast__ear mast__ear--r">{paper.price}</p>
+          </div>
+          <div class="dateline">
+            <span>{paper.vol}</span>
+            <span>{paper.place}</span>
+            <span>{paper.edition}</span>
+          </div>
+
+          <div class="story">
+            <h3 class="story__head">{story.head}</h3>
+            <p class="story__deck">{story.deck}</p>
+            <p class="story__text"><span class="story__cap" aria-hidden="true">{story.text[0]}</span><span class="sr-only">{story.text[0]}</span>{story.text.slice(1)}</p>
+          </div>
+
+          <figure class="cut" aria-hidden="true">
+            <div class="cut__frame">
+              <svg viewBox="0 0 320 190">
+                <!-- an engraved sky: ruled lines, thinning towards the horizon -->
+                <g class="ink-sky">
+                  {Array.from({ length: 13 }, (_, i) => <path d={`M${78 + (i % 3) * 6} ${6 + i * 4.2} H${246 - ((i * 7) % 5) * 5}`} style={`opacity:${(0.34 - i * 0.022).toFixed(2)}`} />)}
+                </g>
+                <!-- a lifter crossing the chasm: a cargo deck on four crystals -->
+                <g class="ink-lifter">
+                  <path class="ink-line ink-line--thin" d="M228 34 H262 L258 40 H232 Z" />
+                  <path class="ink-line ink-line--thin" d="M234 40 V46 M256 40 V46 M238 34 V26 H252 V34" />
+                  <circle class="ink-glow ink-glow--sm" cx="230" cy="37" r="1.3" />
+                  <circle class="ink-glow ink-glow--sm" cx="260" cy="37" r="1.3" />
+                </g>
+                <g class="ink-hatch">
+                  {Array.from({ length: 26 }, (_, i) => <path d={`M${92 + i * 5.4} 140 L${132 + i * 2.2} 190`} />)}
+                </g>
+                <path class="ink-fill" d="M0 60 L34 56 L58 64 L72 82 L66 120 L80 160 L74 190 H0 Z" />
+                <path class="ink-fill" d="M320 52 L284 50 L262 62 L250 86 L258 124 L244 166 L250 190 H320 Z" />
+                <g class="ink-hatch ink-hatch--soft">
+                  {Array.from({ length: 14 }, (_, i) => <path d={`M${4 + i * 4.5} ${70 + i * 2} L${-4 + i * 4.5} 190`} />)}
+                  {Array.from({ length: 14 }, (_, i) => <path d={`M${316 - i * 4.5} ${64 + i * 2} L${324 - i * 4.5} 190`} />)}
+                </g>
+                <g class="ink-chain">
+                  <path d="M40 58 Q70 94 104 108" />
+                  <path d="M60 66 Q82 106 112 124" />
+                  <path d="M280 52 Q246 90 216 108" />
+                  <path d="M262 64 Q236 104 208 124" />
+                </g>
+                <path class="ink-line ink-line--thin" d="M188 0 V184" />
+                <rect class="ink-fill ink-fill--paper" x="181" y="160" width="14" height="18" />
+                <path class="ink-line ink-line--thin" d="M181 166 H195 M181 172 H195" />
+                <path class="ink-fill ink-fill--paper" d="M96 108 H224 L216 126 H104 Z" />
+                <path class="ink-line ink-line--thin" d="M104 126 L132 150 L160 126 L188 150 L216 126 M118 126 L132 150 M146 126 L132 150 M174 126 L188 150 M202 126 L188 150 M132 150 H188" />
+                <g class="ink-fill ink-fill--paper">
+                  <path d="M102 108 V90 L110 82 L118 90 V108 Z" />
+                  <path d="M118 108 V86 H130 V108 Z" />
+                  <path d="M140 108 V78 Q160 54 180 78 V108 Z" />
+                  <path d="M182 108 V90 L190 83 L198 90 V108 Z" />
+                  <path d="M198 108 V84 H212 V108 Z" />
+                  <path d="M124 86 V74 H128 V86 Z M206 84 V70 H210 V84 Z" />
+                </g>
+                <path class="ink-line ink-line--thin" d="M140 78 H180 M146 108 V86 M153 108 V86 M160 108 V86 M167 108 V86 M174 108 V86 M160 56 V48 M157 51 H163" />
+                <path class="ink-line ink-line--thin" d="M106 96 H114 M190 96 H194 M122 94 H126 M202 92 H208 M202 100 H208" />
+                <path class="ink-smoke" d="M126 72 C122 62 132 58 128 48 C124 38 136 34 134 24" />
+                <path class="ink-smoke" d="M208 68 C204 58 214 52 210 42 C206 34 218 28 216 18" />
+                <circle class="ink-glow" cx="166" cy="184" r="3" />
+              </svg>
+            </div>
+            <figcaption>{story.cut}</figcaption>
+          </figure>
+
+          <p class="index">
+            <svg viewBox="0 0 24 20" aria-hidden="true"><path d={hand} /></svg>
+            <span class="index__label">{paper.inside}</span>
+            {columns.map((c) => <span class="index__item">{c.head}</span>)}
+          </p>
+        </div>
+      </div>
+
+      <!-- the inside page -->
+      <div class="page page--r" data-gz-page="r" style={`--deckle:${deckle('r')}`}>
+        <div class="page__in">
+          <div class="run">
+            <span>{paper.name}</span>
+            <span>{paper.place}</span>
+          </div>
+
+          <!-- one continuous run of two ruled columns, the way a real inside page is set -->
+          <div class="cols">
+            {
+              columns.map((c, i) => (
+                <article class:list={['col', `col--${i}`]}>
+                  <h3 class="col__head">{c.head}</h3>
+                  <p class="col__text">{c.text}</p>
+                </article>
+              ))
+            }
+            <aside class="ads">
+              {ads.map((a, i) => <p class:list={['ad', `ad--${i}`]}>{a}</p>)}
+            </aside>
+          </div>
+          <p class="colo">
+            <span>{paper.motto}</span>
+            <span>{paper.vol}</span>
+          </p>
+        </div>
+        <span class="page__under" data-gz-under aria-hidden="true"></span>
+      </div>
+    </article>
+    <!-- the back of the folded paper: a plain title page, seen for a moment while the front page turns -->
+    <template data-gz-back>
+      <div class="page__in back">
+        <p class="back__top"><span>{paper.vol}</span><span>{paper.price}</span></p>
+        <div class="back__mast">
+          <svg class="back__seal" viewBox="-14 -14 28 28" aria-hidden="true">
+            <circle r="11"></circle>
+            <circle r="8.2"></circle>
+            {Array.from({ length: 16 }, (_, i) => <path d="M0 -11 V-13" transform={`rotate(${i * 22.5})`} />)}
+            <path d="M0 -6 L3.6 -1.5 L2.6 4 L0 6.4 L-2.6 4 L-3.6 -1.5 Z M-3.6 -1.5 H3.6" />
+          </svg>
+          <p class="back__name">{paper.name}</p>
+          <p class="back__motto">{paper.motto}</p>
+        </div>
+        <p class="back__foot"><span>{paper.place}</span><span>{paper.edition}</span></p>
+      </div>
+    </template>
+  </div>
+</section>
+
+<style>
+  .gz {
+    padding-block: var(--section-y);
+  }
+
+  .spread {
+    --ink: #2a2017;
+    --rule: rgb(42 32 23 / 0.55);
+    --rule-soft: rgb(42 32 23 / 0.28);
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    perspective: 2600px;
+    perspective-origin: 50% 40%;
+    color: var(--ink);
+    filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.55)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
+  }
+
+  /* ---------- paper ---------- */
+  .page {
+    position: relative;
+    clip-path: var(--deckle);
+    background:
+      radial-gradient(circle at var(--f1, 18% 22%), rgb(140 96 46 / 0.14) 0 3px, transparent 7px),
+      radial-gradient(circle at var(--f2, 72% 64%), rgb(140 96 46 / 0.1) 0 2px, transparent 6px),
+      radial-gradient(circle at var(--f3, 40% 88%), rgb(140 96 46 / 0.12) 0 4px, transparent 9px),
+      radial-gradient(120% 95% at 50% 45%, transparent 55%, rgb(120 80 38 / 0.28) 100%),
+      linear-gradient(176deg, #ecdfc1, #e0cfa9 60%, #d5c097);
+  }
+  /* the author's crumpled paper, laid over the warm stock */
+  .page::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--paper-img) var(--tex-x, 0%) 50% / 200% auto no-repeat;
+    mix-blend-mode: multiply;
+    filter: sepia(0.55);
+    opacity: 0.2;
+  }
+  .page--l {
+    --f1: 14% 31%;
+    --f2: 62% 9%;
+    --f3: 88% 71%;
+    --tex-x: 0%;
+  }
+  .page--r {
+    --f1: 24% 6%;
+    --f2: 77% 38%;
+    --f3: 9% 79%;
+    --tex-x: 100%;
+  }
+  /* the spine: the paper darkens softly into the fold */
+  .page::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: clamp(1.25rem, 3vw, 2.5rem);
+    pointer-events: none;
+  }
+  .page--l::after {
+    right: 0;
+    background: linear-gradient(90deg, transparent, rgb(70 46 22 / 0.16));
+  }
+  .page--r::after {
+    left: 0;
+    background: linear-gradient(270deg, transparent, rgb(70 46 22 / 0.14));
+  }
+  .page__in {
+    position: relative;
+    z-index: 1;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: clamp(1.25rem, 2.4vw, 2.25rem) clamp(1.25rem, 2.6vw, 2.5rem) clamp(1.25rem, 2.4vw, 2rem);
+    text-shadow: 0 0 0.6px rgb(42 32 23 / 0.45);
+  }
+  /* the shadow the turning leaf throws on the page beneath */
+  .page__under {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgb(20 12 4 / 0.55), rgb(20 12 4 / 0.15) 60%, transparent);
+    opacity: 0;
+  }
+  /* ---------- the front page ---------- */
+  .mast {
+    display: grid;
+    grid-template-columns: 4.6rem minmax(0, 1fr) 4.6rem;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .mast__ear {
+    padding: 0.4rem 0.3rem;
+    font-size: 0.58rem;
+    line-height: 1.35;
+    letter-spacing: 0.06em;
+    text-align: center;
+    text-transform: uppercase;
+    /* a long word in another language breaks inside the box instead of running out of it */
+    hyphens: auto;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--rule);
+    outline: 1px solid var(--rule-soft);
+    outline-offset: 2px;
+  }
+  .mast__ear--r {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.9rem;
+    line-height: 1.1;
+    letter-spacing: 0.04em;
+  }
+  .mast__name {
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+    text-align: center;
+  }
+  .mast__the {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 80%;
+  }
+  .mast__flourish {
+    flex: 1;
+    height: 6px;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0 50% 50% 0;
+  }
+  .mast__flourish--r {
+    border-radius: 50% 0 0 50%;
+  }
+  .mast__seal {
+    width: 28px;
+    height: 28px;
+    flex: none;
+  }
+  .mast__seal circle,
+  .mast__seal path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+  /* the title is sized from the page's own width, so it always fits between the ears */
+  .mast__word {
+    margin-top: 0.3rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.5rem, 6.9cqi, 3.4rem);
+    line-height: 0.95;
+    white-space: nowrap;
+  }
+  .dateline {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.85rem;
+    padding: 0.4rem 0;
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-top: 3px double var(--rule);
+    border-bottom: 1px dotted var(--rule);
+  }
+
+  .story {
+    margin-top: clamp(1rem, 1.8vw, 1.4rem);
+  }
+  .story__head {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.5rem, 6cqi, 2.45rem);
+    line-height: 1;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .story__deck {
+    margin: 0.5rem auto 0;
+    max-width: 30rem;
+    padding-bottom: 0.7rem;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.15rem;
+    line-height: 1.2;
+    text-align: center;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  /* the lead story is short, so it runs as one justified paragraph under the headline instead of two thin columns */
+  .story__text {
+    margin-top: 0.85rem;
+    font-size: 0.95rem;
+    line-height: 1.5rem;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .story__text::first-line {
+    font-weight: 500;
+  }
+  /* the initial fills exactly three lines (3 × 1.5rem), so the text beside and below it lines up */
+  .story__cap {
+    float: left;
+    display: grid;
+    place-items: center;
+    width: 4.1rem;
+    height: 4.1rem;
+    margin: 0.3rem 0.8rem 0 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 3.1rem;
+    line-height: 1;
+    border: 1px solid var(--rule);
+    outline: 1px solid var(--rule-soft);
+    outline-offset: 2px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cut {
+    margin: 1.1rem 0 0;
+  }
+  .cut__frame {
+    padding: 0.6rem 0.6rem 0;
+    border: 1px solid var(--rule);
+    outline: 1px solid var(--rule-soft);
+    outline-offset: 3px;
+    overflow: hidden;
+  }
+  .cut svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 13.5rem;
+  }
+  .cut figcaption {
+    margin-top: 0.6rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+  .ink-line,
+  .ink-hatch path,
+  .ink-chain path,
+  .ink-smoke {
+    fill: none;
+    stroke: var(--ink);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ink-line {
+    stroke-width: 1.4;
+  }
+  .ink-line--thin {
+    stroke-width: 0.9;
+  }
+  .ink-hatch path {
+    stroke-width: 0.6;
+    opacity: 0.55;
+  }
+  .ink-hatch--soft path {
+    opacity: 0.35;
+  }
+  .ink-fill {
+    fill: rgb(42 32 23 / 0.18);
+    stroke: var(--ink);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+  }
+  .ink-fill--paper,
+  .ink-fill--paper path {
+    fill: #e2d3b0;
+  }
+  .ink-chain path {
+    stroke-width: 1.6;
+    stroke-dasharray: 2.4 2;
+  }
+  .ink-smoke {
+    stroke-width: 0.9;
+    opacity: 0.5;
+    stroke-dasharray: 60;
+    animation: gz-smoke 6s linear infinite;
+  }
+  .ink-glow {
+    fill: #c8732e;
+    filter: drop-shadow(0 0 4px #e39445);
+  }
+  .ink-glow--sm {
+    filter: drop-shadow(0 0 2px #e39445);
+  }
+  .ink-sky path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 0.5;
+  }
+  .ink-lifter {
+    animation: gz-lift 14s ease-in-out infinite alternate;
+  }
+  @keyframes gz-lift {
+    from {
+      transform: translate(-90px, 6px);
+    }
+    to {
+      transform: translate(0, 0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ink-lifter,
+    .ink-smoke {
+      animation: none;
+    }
+  }
+  @keyframes gz-smoke {
+    to {
+      stroke-dashoffset: -120;
+    }
+  }
+
+  .index {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+    margin-top: 1.1rem;
+    padding-top: 0.6rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-top: 1px dotted var(--rule);
+  }
+  .index svg {
+    width: 22px;
+    height: 18px;
+  }
+  .index path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .index__label {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.05em;
+  }
+  .index__item + .index__item::before {
+    content: '·';
+    margin-right: 0.6rem;
+  }
+
+  /* ---------- the back of the paper: a title page ---------- */
+  .back {
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
+  }
+  .back__top,
+  .back__foot {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.45rem 0;
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 3px double var(--rule);
+  }
+  .back__foot {
+    border-bottom: 0;
+    border-top: 3px double var(--rule);
+  }
+  .back__mast {
+    display: grid;
+    justify-items: center;
+    gap: 1.1rem;
+  }
+  .back__seal {
+    width: clamp(4.5rem, 18cqi, 7.5rem);
+    height: auto;
+  }
+  .back__seal circle,
+  .back__seal path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 0.8;
+    stroke-linejoin: round;
+  }
+  .back__name {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.8rem, 8.5cqi, 4rem);
+    line-height: 0.95;
+    max-width: 9em;
+  }
+  .back__motto {
+    padding-top: 0.8rem;
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  /* ---------- the inside page ---------- */
+  .run {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.45rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 3px double var(--rule);
+  }
+  /* the articles run down two ruled columns and break between articles, never inside one */
+  .cols {
+    margin-top: clamp(0.9rem, 1.6vw, 1.2rem);
+    columns: 2;
+    column-gap: 1.6rem;
+    column-rule: 1px solid var(--rule-soft);
+    column-fill: balance;
+  }
+  .col {
+    break-inside: avoid;
+    margin-bottom: 0.95rem;
+    padding-bottom: 0.95rem;
+    border-bottom: 1px dotted var(--rule);
+  }
+  .col__head {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.3rem;
+    line-height: 1.05;
+    text-align: center;
+  }
+  /* a short double rule under each headline */
+  .col__head::after {
+    content: '';
+    display: block;
+    width: 2.6rem;
+    height: 3px;
+    margin: 0.4rem auto 0.55rem;
+    border-block: 1px solid var(--rule);
+  }
+  .col--0 .col__head {
+    font-size: clamp(1.45rem, 4.6cqi, 1.85rem);
+  }
+  .col__text {
+    font-size: 0.88rem;
+    line-height: 1.5;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .col__text::first-line {
+    font-weight: 500;
+  }
+  /* the unrest is the page's hard news: boxed in a heavier rule */
+  .col--4 {
+    padding: 0.7rem 0.75rem 0.8rem;
+    border: 1px solid var(--rule);
+    outline: 1px solid var(--rule-soft);
+    outline-offset: 2px;
+  }
+
+  /* small ads at the foot of the second column, each set in its own typeface and frame */
+  .ads {
+    break-inside: avoid;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .ad {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    text-align: center;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+  .ad--1 {
+    padding: 0.65rem 0.6rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.02rem;
+    line-height: 1.15;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: 1px solid var(--rule);
+    outline: 1px solid var(--rule-soft);
+    outline-offset: -5px;
+  }
+  .ad--2 {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    border-style: dashed;
+  }
+
+  /* the printer's line at the foot of the inside page */
+  .colo {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: auto;
+    padding-top: 0.45rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-top: 3px double var(--rule);
+  }
+
+  /* ---------- the turning leaf (built by the script) ---------- */
+  .spread :global(.curl) {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 5;
+    transform-style: preserve-3d;
+    transform: translateZ(1px);
+    pointer-events: none;
+  }
+  .spread :global(.curl__strip) {
+    position: absolute;
+    top: 0;
+    transform-style: preserve-3d;
+    transform-origin: 0 50%;
+  }
+  .spread :global(.curl__face) {
+    position: absolute;
+    inset: 0 -0.5px 0 0;
+    overflow: hidden;
+    backface-visibility: hidden;
+  }
+  .spread :global(.curl__face--b) {
+    transform: rotateY(180deg);
+  }
+  .spread :global(.curl__sheet) {
+    position: absolute;
+    top: 0;
+    clip-path: none;
+  }
+  .spread :global(.curl__shade) {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: #1a1008;
+    opacity: 0;
+  }
+
+  @media (max-width: 900px) {
+    .spread {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .page::after {
+      display: none;
+    }
+    .page--r {
+      --tex-x: 60%;
+    }
+  }
+  @media (max-width: 620px) {
+    .mast {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .mast__ear {
+      display: none;
+    }
+    .mast__word {
+      white-space: normal;
+      font-size: clamp(1.6rem, 9cqi, 2.4rem);
+    }
+    .dateline {
+      justify-content: center;
+    }
+    .dateline span:not(:nth-child(2)) {
+      display: none;
+    }
+    .cols {
+      columns: 1;
+    }
+    .colo {
+      margin-top: 0.6rem;
+    }
+  }
+</style>
+
+<script>
+  import { gsap, ScrollTrigger, reduced } from '~/scripts/core';
+
+  document.querySelectorAll<HTMLElement>('[data-gz]').forEach((root) => {
+    const stage = root.querySelector<HTMLElement>('[data-gz-stage]')!;
+    const spread = root.querySelector<HTMLElement>('[data-gz-spread]')!;
+    const left = root.querySelector<HTMLElement>('[data-gz-page="l"]')!;
+    const under = root.querySelector<HTMLElement>('[data-gz-under]')!;
+    const content = left.querySelector<HTMLElement>('[data-gz-in]')!;
+    const backPage = root.querySelector<HTMLTemplateElement>('[data-gz-back]')!;
+    if (reduced) return;
+
+    gsap.matchMedia().add({ wide: '(min-width: 901px)', narrow: '(max-width: 900px)' }, (ctx) => {
+      if (!ctx.conditions!.wide) {
+        // stacked pages: a plain rise into place
+        const tw = gsap.from(spread, { y: 50, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: stage, start: 'top 80%', once: true } });
+        return () => tw.scrollTrigger?.kill();
+      }
+
+      /* the leaf: N strips chained at the spine, each turning a little relative to the one before.
+         Each strip has two faces: the back of the paper (the front page's print faintly mirrored) and,
+         on the other side, its own slice of the front page. */
+      const N = 16;
+      let strips: { el: HTMLElement; shadeF: HTMLElement; shadeB: HTMLElement }[] = [];
+      let curl: HTMLElement | null = null;
+      let W = 0;
+
+      // the component's scoped styles need its scope attribute on the new sheets too
+      const scope = [...left.attributes].find((a) => a.name.startsWith('data-astro-cid'))?.name;
+      const sheet = (side: 'l' | 'r', offset: number, mirror: boolean) => {
+        const s = document.createElement('div');
+        s.className = `page page--${side} curl__sheet`;
+        if (scope) s.setAttribute(scope, '');
+        s.style.cssText = `left:${-offset}px;width:${W}px;height:${left.offsetHeight}px`;
+        // the back of the paper is its title page; the turning side carries the front page itself
+        const c = mirror ? (backPage.content.firstElementChild!.cloneNode(true) as HTMLElement) : (content.cloneNode(true) as HTMLElement);
+        c.removeAttribute('data-gz-in');
+        s.appendChild(c);
+        return s;
+      };
+      const build = () => {
+        curl?.remove();
+        W = left.offsetWidth;
+        const H = left.offsetHeight;
+        const w = W / N;
+        curl = document.createElement('div');
+        curl.className = 'curl';
+        curl.setAttribute('aria-hidden', 'true');
+        curl.style.width = `${W}px`;
+        curl.style.height = `${H}px`;
+        strips = [];
+        let parent: HTMLElement = curl;
+        for (let i = 0; i < N; i++) {
+          const el = document.createElement('div');
+          el.className = 'curl__strip';
+          el.style.cssText = `left:${i ? w : 0}px;width:${w}px;height:${H}px`;
+          const f = document.createElement('div');
+          f.className = 'curl__face curl__face--f';
+          f.appendChild(sheet('r', i * w, true));
+          const b = document.createElement('div');
+          b.className = 'curl__face curl__face--b';
+          b.appendChild(sheet('l', W - (i + 1) * w, false));
+          const shadeF = document.createElement('span');
+          const shadeB = document.createElement('span');
+          shadeF.className = shadeB.className = 'curl__shade';
+          f.appendChild(shadeF);
+          b.appendChild(shadeB);
+          el.append(f, b);
+          parent.appendChild(el);
+          parent = el;
+          strips.push({ el, shadeF, shadeB });
+        }
+        spread.appendChild(curl);
+      };
+
+      // p: 0 = lying on the right, back up; 1 = turned over onto the left, face up
+      const state = { p: 0 };
+      const render = () => {
+        const p = state.p;
+        const phi = 180 * p;
+        const lift = Math.sin(Math.PI * p);
+        let prev = 0;
+        strips.forEach((s, i) => {
+          const t = (i + 1) / N;
+          // the free edge leads, as when a leaf is lifted by its edge; the spine follows
+          const a = Math.min(179.6, phi + 62 * lift * Math.pow(t, 1.7));
+          s.el.style.transform = `rotateY(${(-(a - prev)).toFixed(2)}deg)`;
+          prev = a;
+          // light from the front: a face darkens as it turns away
+          s.shadeF.style.opacity = (0.5 * Math.pow(Math.min(1, a / 90), 1.6)).toFixed(3);
+          s.shadeB.style.opacity = (0.5 * Math.pow(Math.min(1, (180 - a) / 90), 1.6)).toFixed(3);
+        });
+        under.style.opacity = (lift * 0.85).toFixed(3);
+        const done = p >= 1;
+        left.style.opacity = done ? '1' : '0';
+        if (curl) curl.style.display = done ? 'none' : '';
+      };
+
+      build();
+      render();
+      // closed, the folded paper sits in the middle
+      gsap.set(spread, { xPercent: -25, y: 40 });
+
+      const tl = gsap.timeline({ paused: true });
+      tl.to(spread, { xPercent: 0, y: 0, duration: 1.5, ease: 'power2.inOut' }, 0);
+      tl.to(state, { p: 1, duration: 1.5, ease: 'power2.inOut', onUpdate: render }, 0.05);
+
+      const st = ScrollTrigger.create({
+        trigger: stage,
+        start: 'top 88%',
+        end: 'bottom top',
+        onEnter: () => tl.play(),
+        onLeaveBack: () => tl.reverse(),
+        // flung past before it had time to open: show it open
+        onLeave: () => tl.progress(1),
+      });
+      // a new width needs new strips
+      let rt = 0;
+      const ro = new ResizeObserver(() => {
+        clearTimeout(rt);
+        rt = window.setTimeout(() => {
+          if (left.offsetWidth !== W) {
+            build();
+            render();
+          }
+        }, 200);
+      });
+      ro.observe(left);
+
+      return () => {
+        st.kill();
+        tl.kill();
+        ro.disconnect();
+        curl?.remove();
+        left.style.opacity = '';
+        under.style.opacity = '';
+        gsap.set(spread, { clearProps: 'transform' });
+      };
+    });
+
+  });
+</script>

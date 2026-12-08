@@ -1,0 +1,369 @@
+---
+/**
+ * Along the thread: a bento of five living pictures, each one canvas.
+ * thread (big) — the reader leads a spectral wolf away from its person; the thread shows, thins and flickers,
+ *                and three gifts that run along it weaken with distance, each at its own rate
+ * merging — a spectral lynx walks into a woman; lit from within, she clears a rampart in one leap, and it steps out beside her
+ * eyes    — a kingdom at dusk from a hawk circling miles up, in fine lines of light: fields, a river, roads, candles
+ * price   — she glows with the Merging while blows land and are held off as embers; when it fades they all arrive
+ * faith   — one woman and her fox, seen as the branch of Light sees them and as the branch of Shadow does
+ */
+import type { ThreadContent } from '~/i18n/twain/thread.en';
+type Props = ThreadContent;
+const { title, lead, thread, cells, sides } = Astro.props;
+const cell = (id: ThreadContent['cells'][number]['id']) => cells.find((c) => c.id === id)!;
+const small = ['merging', 'eyes', 'price', 'faith'] as const;
+---
+
+<section class="thr wrap" data-thread>
+  <header class="thr__head">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="thr__lead" data-reveal data-reveal-delay="0.08">{lead}</p>
+  </header>
+
+  <ul class="bento mslider" data-mslider data-mslider-label={title}>
+    <li class="cell cell--big" data-reveal data-thread-cell>
+      <div class="cell__pic" data-thread-pic="thread">
+        <canvas role="img" aria-label={thread.stage}></canvas>
+        <button
+          type="button"
+          class="grip"
+          data-grip
+          role="slider"
+          aria-label={thread.grip}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          data-cursor-color="#c8d2e4"></button>
+        <span class="cell__limit" aria-hidden="true" data-limit>{thread.limit}</span>
+        <span class="cell__hint" aria-hidden="true">{thread.hint}</span>
+      </div>
+      <div class="cell__text">
+        <h3 class="cell__name display">{thread.title}</h3>
+        <p class="cell__body">{thread.text}</p>
+        <div class="gifts">
+          {
+            thread.gifts.map((g) => (
+              <div class="gift" data-gift={g.id} role="meter" aria-label={g.name} aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" style="--v: 1">
+                <span class="gift__name">{g.name}</span>
+                <span class="gift__bar" aria-hidden="true">
+                  <i />
+                </span>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </li>
+    {
+      small.map((id, i) => (
+        <li class="cell" data-reveal data-reveal-delay={String([0.06, 0.12, 0.06, 0.12][i])}>
+          <div class="cell__pic" data-thread-pic={id}>
+            <canvas />
+            {id === 'faith' && (
+              <>
+                <span class="side side--light" aria-hidden="true">
+                  {sides.light}
+                </span>
+                <span class="side side--shadow" aria-hidden="true">
+                  {sides.shadow}
+                </span>
+              </>
+            )}
+          </div>
+          <div class="cell__text">
+            <h3 class="cell__name display">{cell(id).title}</h3>
+            <p class="cell__body">{cell(id).text}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .thr {
+    padding-block: var(--section-y);
+  }
+  /* the heading of every mechanics bento: title and lead centred over the grid, the lead in two short lines */
+  .thr__head {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+    text-align: center;
+  }
+  .thr__lead {
+    max-width: 40rem;
+    color: var(--ink-2);
+    text-wrap: balance;
+  }
+  .bento {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: clamp(0.75rem, 1.4vw, 1.1rem);
+  }
+
+  /* faceted cells: the edge is a layer under the body, cut to the same shape */
+  .cell {
+    --k: 14px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 1rem;
+    padding: 0.6rem 0.6rem 1.6rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+  }
+  .cell::before,
+  .cell::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+  .cell::before {
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.36), rgb(134 104 58 / 0.1) 45%, rgb(244 226 180 / 0.22));
+  }
+  .cell::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(80% 55% at 50% 30%, rgb(200 210 228 / 0.06), transparent 70%),
+      linear-gradient(170deg, #141824, #08090f);
+  }
+  .cell--big {
+    grid-row: 1 / span 2;
+  }
+  /* the picture runs almost edge to edge, under a cut corner of its own */
+  .cell__pic {
+    --kp: 9px;
+    position: relative;
+    height: 100%;
+    min-height: 11.5rem;
+    overflow: hidden;
+    clip-path: polygon(var(--kp) 0, calc(100% - var(--kp)) 0, 100% var(--kp), 100% calc(100% - var(--kp)), calc(100% - var(--kp)) 100%, var(--kp) 100%, 0 calc(100% - var(--kp)), 0 var(--kp));
+    background: #07080d;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .cell--big .cell__pic {
+    min-height: 24rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cell__pic canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* the handle on the wolf: drag it, or focus it and use the arrows */
+  .grip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 20%;
+    height: 20%;
+    transform: translate(-50%, -50%);
+    border-radius: 40%;
+    background: none;
+    cursor: grab;
+    touch-action: none;
+  }
+  .is-dragging .grip {
+    cursor: grabbing;
+  }
+  .grip:focus {
+    outline: none;
+  }
+  .grip:focus-visible {
+    box-shadow:
+      0 0 0 1px var(--gold-line),
+      0 0 24px rgb(200 210 228 / 0.2);
+  }
+  .cell__hint,
+  .cell__limit {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow:
+      0 0 3px #07080d,
+      0 0 10px #07080d;
+  }
+  .cell__hint {
+    bottom: 0.7rem;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+  .cell__limit {
+    top: 0.9rem;
+    font-size: 0.66rem;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--silver);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .cell__limit.is-on {
+    opacity: 1;
+  }
+
+  /* labels on the two halves of the Light and Shadow picture */
+  .side {
+    position: absolute;
+    top: 0.75rem;
+    font-size: 0.64rem;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    pointer-events: none;
+    text-shadow: 0 0 8px #07080d;
+  }
+  .side--light {
+    left: 1rem;
+    color: var(--gold-hi);
+  }
+  .side--shadow {
+    right: 1rem;
+    color: var(--silver);
+  }
+
+  .cell__text {
+    align-self: end;
+    display: grid;
+    gap: 0.4rem;
+    padding-inline: 0.9rem;
+  }
+  .cell__name {
+    font-size: 1.55rem;
+    line-height: 1.05;
+  }
+  .cell--big .cell__name {
+    font-size: var(--fs-d3);
+  }
+  .cell__body {
+    color: var(--ink-2);
+    font-size: 0.95rem;
+  }
+
+  /* what reaches home along the thread: three gilded gauges that drain as the Totem goes */
+  .gifts {
+    display: grid;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .gift {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.85rem;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    color: var(--ink-1);
+    transition: color 0.5s;
+  }
+  .gift.is-low {
+    color: var(--ink-3);
+  }
+  .gift__bar {
+    --k: 4px;
+    position: relative;
+    isolation: isolate;
+    height: 8px;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% 50%, calc(100% - var(--k)) 100%, var(--k) 100%, 0 50%);
+    background: rgb(217 182 117 / 0.3);
+  }
+  .gift__bar::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% 50%, calc(100% - var(--k)) 100%, var(--k) 100%, 0 50%);
+    background: #0a0b12;
+  }
+  .gift__bar i {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 3px;
+    width: calc((100% - 6px) * var(--v));
+    clip-path: polygon(0 0, calc(100% - 2px) 0, 100% 50%, calc(100% - 2px) 100%, 0 100%);
+    background: linear-gradient(90deg, #86683a, #d9b675 55%, #f4e2b4);
+    box-shadow: 0 0 8px rgb(244 226 180 / 0.45);
+  }
+
+  @media (max-width: 1000px) {
+    .bento {
+      grid-template-columns: 1fr 1fr;
+    }
+    .cell--big {
+      grid-column: 1 / -1;
+      grid-row: auto;
+    }
+    .cell--big .cell__pic {
+      min-height: 21rem;
+    }
+  }
+  @media (max-width: 600px) {
+    .bento {
+      grid-template-columns: 1fr;
+    }
+    .cell--big .cell__pic {
+      min-height: 17rem;
+    }
+    .gift {
+      grid-template-columns: 10.5rem minmax(0, 1fr);
+      gap: 0.7rem;
+      font-size: 0.8rem;
+    }
+  }
+  /* phones: a carousel (styles/global.css .mslider); every picture one size (4:3), so every title starts on one line;
+     the gauges get tighter */
+  @media (max-width: 768px) {
+    .cell {
+      grid-template-rows: auto 1fr;
+      align-content: start;
+    }
+    .cell__pic,
+    .cell--big .cell__pic {
+      height: auto;
+      min-height: 0;
+      aspect-ratio: 4 / 3;
+    }
+    .cell__text {
+      align-self: start;
+    }
+    .cell--big .cell__name {
+      font-size: 1.55rem;
+    }
+    .gifts {
+      gap: 0.4rem;
+      margin-top: 0.5rem;
+      padding-top: 0.7rem;
+    }
+    .gift {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 0.6rem;
+      font-size: 0.76rem;
+    }
+    .gift__bar {
+      height: 7px;
+    }
+  }
+</style>
+
+<script>
+  import { initMobileSliders } from '~/scripts/mobile-slider';
+  import { initThread } from '~/scripts/world/twain-thread';
+  document.querySelectorAll<HTMLElement>('[data-thread]').forEach(initThread);
+  initMobileSliders();
+</script>

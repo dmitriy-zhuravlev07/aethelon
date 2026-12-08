@@ -1,0 +1,425 @@
+---
+/**
+ * The Will of Ossmark is Transmutation. One od crystal in a brass setting; the reader chooses
+ * what it is turned into: light, heat, lightning or weightlessness. Each comes with one fact from Vellmouth.
+ */
+interface Props {
+  title: string;
+  text: string;
+  modes: { id: string; name: string; text: string }[];
+  hint: string;
+}
+const { title, text, modes, hint } = Astro.props;
+const icons: Record<string, string> = {
+  light: 'M12 12 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 M12 2 V5 M12 19 V22 M2 12 H5 M19 12 H22 M5 5 L7 7 M17 17 L19 19 M19 5 L17 7 M7 17 L5 19',
+  heat: 'M12 3 C15 8 17 10 17 14 A5 5 0 0 1 7 14 C7 11 9 9 10 7 C11 10 12 11 13 11 C13 8 12 6 12 3 Z',
+  arc: 'M13 2 L5 13 H11 L10 22 L19 10 H13 Z',
+  lift: 'M12 20 V6 M7 11 L12 6 L17 11 M5 3 H19',
+};
+---
+
+<section class="heart wrap" data-heart>
+  <div class="heart__text">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="heart__p" data-reveal data-reveal-delay="0.08">{text}</p>
+
+    <p class="heart__hint" data-reveal data-reveal-delay="0.14">{hint}</p>
+    <div class="modes" role="tablist" data-reveal data-reveal-delay="0.18">
+      {
+        modes.map((m, i) => (
+          <button type="button" role="tab" class="mode" data-mode={m.id} aria-selected={i === 0 ? 'true' : 'false'}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={icons[m.id]} />
+            </svg>
+            <span>{m.name}</span>
+          </button>
+        ))
+      }
+    </div>
+    <div class="heart__facts" aria-live="polite">
+      {modes.map((m, i) => <p class:list={['heart__fact', { 'is-on': i === 0 }]} data-fact={m.id}>{m.text}</p>)}
+    </div>
+  </div>
+
+  <div class="heart__stage" data-reveal>
+    <canvas data-od></canvas>
+  </div>
+</section>
+
+<style>
+  .heart {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    align-items: center;
+    gap: 3rem clamp(3rem, 7vw, 8rem);
+    padding-block: var(--section-y);
+  }
+  .heart__text {
+    display: grid;
+    gap: 1.1rem;
+  }
+  .heart__p {
+    color: var(--ink-2);
+    max-width: 34rem;
+  }
+  .heart__hint {
+    margin-top: 1rem;
+    color: var(--ink-3);
+    font-size: 0.92rem;
+  }
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+    max-width: 34rem;
+  }
+  /* faceted like the other plates: the edge is a layer under the button, cut to the same shape */
+  .mode {
+    --k: 8px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    justify-items: center;
+    gap: 0.45rem;
+    padding: 0.9rem 0.4rem 0.75rem;
+    color: var(--ink-3);
+    font-size: 0.85rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    transition: color var(--dur-2);
+  }
+  .mode::before,
+  .mode::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+  .mode::before {
+    inset: 0;
+    z-index: -2;
+    background: rgb(214 164 98 / 0.2);
+    transition: background var(--dur-2);
+  }
+  .mode::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: #0d0a07;
+    transition: background var(--dur-2);
+  }
+  .mode svg {
+    width: 24px;
+    height: 24px;
+  }
+  .mode path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .mode:hover {
+    color: var(--ink-1);
+  }
+  .mode:hover::before {
+    background: rgb(214 164 98 / 0.4);
+  }
+  .mode[aria-selected='true'] {
+    color: #ffd59a;
+  }
+  .mode[aria-selected='true']::before {
+    background: linear-gradient(160deg, #f4d4a2, #8a6236 55%, #d6a462);
+  }
+  .mode[aria-selected='true']::after {
+    background:
+      radial-gradient(80% 90% at 50% 0%, rgb(227 148 69 / 0.2), transparent 70%),
+      #120d08;
+  }
+  .heart__facts {
+    display: grid;
+    max-width: 34rem;
+    min-height: 4.5em;
+  }
+  .heart__fact {
+    grid-area: 1 / 1;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    line-height: 1.3;
+    color: var(--ink-1);
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 0.3s,
+      transform 0.3s;
+  }
+  .heart__fact.is-on {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.6s var(--ease-out) 0.15s,
+      transform 0.7s var(--ease-out) 0.15s;
+  }
+  .heart__stage {
+    position: relative;
+    aspect-ratio: 1;
+    width: min(100%, 560px);
+    justify-self: center;
+  }
+  .heart__stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* narrow screens: heading, text, the tabs, then the crystal, with the fact under it as its caption */
+  @media (max-width: 899px) {
+    .heart {
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+    }
+    .heart__text {
+      display: contents;
+    }
+    .heart__stage {
+      order: 1;
+      width: min(78%, 340px);
+    }
+    .heart__facts {
+      order: 2;
+      min-height: 5.2em;
+    }
+  }
+  @media (max-width: 480px) {
+    .modes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+
+<script>
+  import { reduced } from '~/scripts/core';
+  import { loop } from '~/scripts/world/canvas-kit';
+
+  const root = document.querySelector<HTMLElement>('[data-heart]');
+  if (root) {
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-od]')!;
+    const ctx = canvas.getContext('2d')!;
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-mode]')];
+    const facts = [...root.querySelectorAll<HTMLElement>('[data-fact]')];
+    const MODES = ['light', 'heat', 'arc', 'lift'] as const;
+    type Mode = (typeof MODES)[number];
+    let mode: Mode = 'light';
+    // each effect fades in and out instead of switching hard
+    const amt: Record<Mode, number> = { light: 1, heat: 0, arc: 0, lift: 0 };
+    const tint: Record<Mode, [number, number, number]> = { light: [255, 240, 205], heat: [255, 120, 60], arc: [210, 225, 255], lift: [255, 205, 140] };
+
+    tabs.forEach((b) =>
+      b.addEventListener('click', () => {
+        mode = b.dataset.mode as Mode;
+        tabs.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+        facts.forEach((f) => f.classList.toggle('is-on', f.dataset.fact === mode));
+        // without motion there is no loop: the crystal is drawn again, still, in its new mode
+        if (reduced) paint(performance.now());
+      }),
+    );
+
+    let S = 0;
+    let dpr = 1;
+    const size = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      S = canvas.clientWidth;
+      canvas.width = S * dpr;
+      canvas.height = S * dpr;
+      if (reduced) paint(performance.now());
+    };
+
+    type Bit = { x: number; y: number; v: number; r: number; s: number };
+    const bits: Bit[] = Array.from({ length: 26 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, v: 0.002 + Math.random() * 0.004, r: Math.random() * Math.PI, s: 0.6 + Math.random() * 0.8 }));
+    let bolts: { pts: [number, number][]; until: number }[] = [];
+
+    const crystal: [number, number][] = [
+      [0, -0.4],
+      [0.12, -0.27],
+      [0.12, 0.2],
+      [0, 0.3],
+      [-0.12, 0.2],
+      [-0.12, -0.27],
+    ];
+
+    // one frame; under reduced motion a still one: the effects at full strength, frozen at one moment
+    function paint(now: number) {
+      if (!S) return;
+      const t = reduced ? 0 : now / 1000;
+      for (const m of MODES) amt[m] += ((m === mode ? 1 : 0) - amt[m]) * (reduced ? 1 : 0.06);
+      const col = MODES.reduce<[number, number, number]>((a, m) => [a[0] + tint[m][0] * amt[m], a[1] + tint[m][1] * amt[m], a[2] + tint[m][2] * amt[m]], [0, 0, 0]);
+      const sum = MODES.reduce((a, m) => a + amt[m], 0) || 1;
+      const [cr, cg, cb] = col.map((c) => Math.round(c / sum));
+
+      ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.translate(0.5, 0.5);
+      const float = amt.lift * Math.sin(t * 1.4) * 0.02 - amt.lift * 0.03;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+
+      // halo
+      const halo = ctx.createRadialGradient(0, -0.05 + float, 0, 0, -0.05 + float, 0.48);
+      halo.addColorStop(0, `rgba(${cr},${cg},${cb},${0.32 + amt.light * 0.2 + pulse * 0.06})`);
+      halo.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      ctx.fillStyle = halo;
+      ctx.fillRect(-0.5, -0.5, 1, 1);
+
+      // light: slow rays
+      if (amt.light > 0.01) {
+        ctx.save();
+        ctx.rotate(t * 0.05);
+        for (let i = 0; i < 28; i++) {
+          const a = (i / 28) * Math.PI * 2;
+          const len = 0.3 + 0.12 * Math.sin(t * 1.3 + i * 1.7);
+          ctx.strokeStyle = `rgba(255,236,200,${0.08 * amt.light})`;
+          ctx.lineWidth = 0.004;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 0.12, Math.sin(a) * 0.12 - 0.05);
+          ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len - 0.05);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // heat: shimmering waves rising
+      if (amt.heat > 0.01) {
+        for (let i = 0; i < 7; i++) {
+          const x0 = -0.21 + i * 0.07;
+          ctx.strokeStyle = `rgba(255,140,70,${0.22 * amt.heat})`;
+          ctx.lineWidth = 0.003;
+          ctx.beginPath();
+          for (let y = 0.05; y > -0.48; y -= 0.01) {
+            const x = x0 + Math.sin(y * 18 + t * 3 + i) * 0.012;
+            if (y === 0.05) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
+      // lift: small brass bits rising around the crystal
+      if (amt.lift > 0.01) {
+        for (const b of bits) {
+          if (!reduced) {
+            b.y -= b.v;
+            b.r += 0.01;
+          }
+          if (b.y < -1) b.y = 1;
+          const x = b.x * 0.4;
+          const y = b.y * 0.42;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(b.r);
+          ctx.fillStyle = `rgba(214,164,98,${0.7 * amt.lift * (1 - Math.abs(b.y))})`;
+          ctx.fillRect(-0.008 * b.s, -0.003 * b.s, 0.016 * b.s, 0.006 * b.s);
+          ctx.restore();
+        }
+      }
+
+      // brass setting
+      ctx.strokeStyle = 'rgba(214,164,98,0.9)';
+      ctx.lineWidth = 0.008;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.31, 0.22, 0.045, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 0.003;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.31, 0.19, 0.034, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 0.008;
+      ctx.lineCap = 'round';
+      for (const sx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(sx * 0.21, 0.3);
+        ctx.bezierCurveTo(sx * 0.26, 0.1, sx * 0.24, -0.08, sx * 0.17, -0.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx * 0.17, -0.2, 0.012, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(214,164,98,1)';
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.moveTo(0, 0.355);
+      ctx.lineTo(0, 0.46);
+      ctx.stroke();
+
+      // the crystal
+      ctx.save();
+      ctx.translate(0, float);
+      const body = ctx.createLinearGradient(-0.12, -0.4, 0.12, 0.3);
+      body.addColorStop(0, `rgba(${cr},${cg},${cb},0.28)`);
+      body.addColorStop(1, `rgba(${cr},${cg},${cb},0.08)`);
+      ctx.fillStyle = body;
+      ctx.strokeStyle = `rgba(${Math.min(255, cr + 20)},${Math.min(255, cg + 20)},${Math.min(255, cb + 20)},0.9)`;
+      ctx.lineWidth = 0.004;
+      ctx.beginPath();
+      crystal.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 0.0025;
+      ctx.beginPath();
+      ctx.moveTo(-0.12, -0.27);
+      ctx.lineTo(0, -0.19);
+      ctx.lineTo(0.12, -0.27);
+      ctx.moveTo(0, -0.19);
+      ctx.lineTo(0, 0.3);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.beginPath();
+      ctx.moveTo(0, -0.19);
+      ctx.lineTo(0.12, -0.27);
+      ctx.lineTo(0.12, 0.2);
+      ctx.lineTo(0, 0.3);
+      ctx.closePath();
+      ctx.fill();
+      const core = ctx.createRadialGradient(0, -0.04, 0, 0, -0.04, 0.09 + pulse * 0.02);
+      core.addColorStop(0, 'rgba(255,250,235,0.95)');
+      core.addColorStop(0.35, `rgba(${cr},${cg},${cb},0.8)`);
+      core.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(0, -0.04, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // lightning: short arcs to the prongs and the ring
+      if (amt.arc > 0.05) {
+        if (bolts.length < 3 && Math.random() < 0.35 * amt.arc) {
+          const targets: [number, number][] = [
+            [-0.17, -0.2],
+            [0.17, -0.2],
+            [-0.21, 0.3],
+            [0.21, 0.3],
+            [Math.cos(t) * 0.42, Math.sin(t * 1.3) * 0.42],
+          ];
+          const [tx, ty] = targets[Math.floor(Math.random() * targets.length)];
+          const pts: [number, number][] = [];
+          for (let k = 0; k <= 7; k++) {
+            const q = k / 7;
+            const j = k && k < 7 ? (Math.random() - 0.5) * 0.06 : 0;
+            pts.push([tx * q + j, -0.04 + (ty + 0.04) * q + j]);
+          }
+          bolts.push({ pts, until: now + 90 + Math.random() * 90 });
+        }
+        bolts = bolts.filter((b) => b.until > now);
+        ctx.strokeStyle = `rgba(235,240,255,${0.9 * amt.arc})`;
+        ctx.lineWidth = 0.004;
+        ctx.shadowColor = 'rgba(160,190,255,0.9)';
+        ctx.shadowBlur = 12;
+        for (const b of bolts) {
+          ctx.beginPath();
+          b.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+      }
+    }
+    size();
+    new ResizeObserver(size).observe(canvas);
+    // the loop runs only while the crystal is on screen
+    if (!reduced) loop(canvas, (_dt, now) => paint(now));
+  }
+</script>

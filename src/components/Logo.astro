@@ -1,0 +1,118 @@
+---
+/**
+ * Emblem: five shards drifting apart from one point — the Break in a single mark.
+ * Wordmark: small caps "The Shards of" over "Aethelon".
+ */
+import { t, type Locale } from '~/i18n';
+
+interface Props {
+  label: string;
+  href: string;
+  size?: 'md' | 'lg';
+  lang: Locale;
+  /** the gradient id must be unique on the page: the header and the footer both carry a logo */
+  place: string;
+}
+const { label, href, size = 'md', lang, place } = Astro.props;
+const d = t(lang);
+const main = d.nav.logoMain;
+const pre = d.nav.logoTop;
+
+const C = 16;
+const shards = Array.from({ length: 5 }, (_, k) => {
+  const a = ((-90 + k * 72) * Math.PI) / 180;
+  const ux = Math.cos(a);
+  const uy = Math.sin(a);
+  const nx = -uy;
+  const ny = ux;
+  const P = (r: number, o: number) => `${(C + ux * r + nx * o).toFixed(2)},${(C + uy * r + ny * o).toFixed(2)}`;
+  // a long, slightly asymmetric crystal
+  return { points: [P(3.6, 0), P(7.6, 2.3), P(14.6, 0), P(8.4, -1.9)].join(' '), dx: ux, dy: uy };
+});
+const gid = `logo-gold-${place}`;
+---
+
+<a class:list={['logo', `logo--${size}`]} href={href} aria-label={label}>
+  <svg class="logo__mark" viewBox="0 0 32 32" aria-hidden="true">
+    <defs>
+      <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fbe7b5"></stop>
+        <stop offset="0.55" stop-color="#d7b26c"></stop>
+        <stop offset="1" stop-color="#9c7a41"></stop>
+      </linearGradient>
+    </defs>
+    {
+      shards.map((s) => (
+        <polygon class="logo__shard" points={s.points} fill={`url(#${gid})`} style={`--dx:${s.dx.toFixed(3)};--dy:${s.dy.toFixed(3)}`} />
+      ))
+    }
+    <rect x="14.6" y="14.6" width="2.8" height="2.8" transform="rotate(45 16 16)" fill="#fff6e2" class="logo__core"></rect>
+  </svg>
+  <span class="logo__text">
+    <span class="logo__pre">{pre}</span>
+    <span class="logo__main">{main}</span>
+  </span>
+</a>
+
+<style>
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--ink-1);
+  }
+  /* at rest the shards are already drifting apart; hover opens them a little further */
+  .logo__mark {
+    width: 34px;
+    height: 34px;
+    overflow: visible;
+    transform: rotate(-18deg);
+    transition: transform var(--dur-4) var(--ease-out);
+  }
+  .logo__shard {
+    transform: translate(calc(var(--dx) * 1.6px), calc(var(--dy) * 1.6px));
+    transition: transform var(--dur-4) var(--ease-out);
+  }
+  .logo:hover .logo__mark,
+  .logo:focus-visible .logo__mark {
+    transform: rotate(-36deg);
+  }
+  .logo:hover .logo__shard,
+  .logo:focus-visible .logo__shard {
+    transform: translate(calc(var(--dx) * 2.6px), calc(var(--dy) * 2.6px));
+  }
+  .logo__core {
+    filter: drop-shadow(0 0 2px #f6dfa8);
+  }
+  .logo__text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+  }
+  .logo__pre {
+    font-family: var(--font-caps);
+    font-size: 0.56rem;
+    font-weight: 500;
+    letter-spacing: 0.36em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-left: 0.08em;
+  }
+  .logo__main {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    margin-top: 0.12rem;
+  }
+  .logo--lg .logo__mark {
+    width: 48px;
+    height: 48px;
+  }
+  .logo--lg .logo__main {
+    font-size: 2.1rem;
+  }
+  .logo--lg .logo__pre {
+    font-size: 0.72rem;
+  }
+</style>

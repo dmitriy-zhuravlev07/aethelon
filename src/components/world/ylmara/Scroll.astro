@@ -1,0 +1,802 @@
+---
+/**
+ * How Ylmara lives: the Order of Listeners' account of the world, on a long scroll across the full grid.
+ * Two carved wooden rollers overgrown with ivy, small flowers and hanging tendrils; the vellum unrolls as the
+ * reader scrolls, the lower roller travelling down with the edge, and ivy creeps down both deckled sides as far
+ * as the sheet is open. Each entry is a row: an ink plate (the author's art when it exists, a drawn placeholder
+ * until then), the text with an illuminated initial, and the outer margin, where someone who read the scroll
+ * and did not agree left a note. Entries without a note keep a pressed sprig in the margin instead.
+ */
+import { Picture } from 'astro:assets';
+
+interface Entry {
+  id: string;
+  title: string;
+  text: string;
+  note: string;
+}
+interface Props {
+  title: string;
+  lead: string;
+  entries: Entry[];
+}
+const { title, lead, entries } = Astro.props;
+
+const art = import.meta.glob<ImageMetadata>('../../../assets/ylmara/scroll/*.{png,webp}', { eager: true, import: 'default' });
+const artFor = (id: string) => Object.entries(art).find(([k]) => k.includes(`/${id}.`))?.[1];
+
+// ink placeholders for the plates, drawn in a 200 × 150 box
+const PLATE: Record<string, string[]> = {
+  domains: [
+    'M70 140 C78 128 84 116 86 96 L88 70 M130 140 C122 128 116 116 114 96 L112 70',
+    'M50 142 C62 136 72 136 82 132 M150 142 C138 136 128 136 118 132 M92 142 C96 136 104 136 108 142',
+    'M88 70 C60 70 44 56 48 40 C52 22 74 14 92 20 C100 8 124 8 132 22 C152 22 160 42 150 54 C142 68 126 72 112 70',
+    'M95 104 V96 A5 5 0 0 1 105 96 V104 Z M94 82 V76 A4 4 0 0 1 102 76 V82 Z M104 120 V112 A5 5 0 0 1 114 112 V120 Z',
+  ],
+  order: [
+    'M100 140 V44',
+    'M100 44 C88 44 80 38 82 32 C96 30 106 30 118 32 C120 38 112 44 100 44 Z M100 34 C92 34 88 30 90 26 C98 25 104 25 110 26 C112 30 108 34 100 34 Z',
+    'M70 40 A34 34 0 0 0 70 92 M58 30 A50 50 0 0 0 58 102 M130 40 A34 34 0 0 1 130 92 M142 30 A50 50 0 0 1 142 102',
+    'M84 140 H116',
+  ],
+  grown: [
+    'M40 130 C60 70 140 70 160 130',
+    'M48 112 C54 104 60 104 66 108 M68 92 C72 82 80 80 86 84 M114 84 C120 80 128 82 132 92 M134 108 C140 104 146 104 152 112',
+    'M100 72 V40 M100 52 C92 46 88 38 90 32 C98 34 102 42 100 52 M100 46 C108 40 112 32 110 26 C102 28 98 36 100 46',
+    'M30 132 H170',
+  ],
+  changed: [
+    'M50 74 C70 46 130 46 150 74 C130 102 70 102 50 74 Z',
+    'M100 74 m-16 0 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0 M100 74 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0',
+    'M70 112 C80 118 90 118 100 112 M74 122 C84 128 94 128 104 122 M78 132 C88 138 98 138 108 132',
+  ],
+  fields: [
+    'M30 130 C70 120 130 120 170 130 M36 140 C74 132 126 132 164 140',
+    'M70 120 V64 M70 70 C64 66 62 60 64 54 C70 58 72 64 70 70 M70 82 C64 78 62 72 64 66 M70 82 C76 78 78 72 76 66 M70 94 C64 90 62 84 64 78 M70 94 C76 90 78 84 76 78',
+    'M130 120 C128 100 132 86 130 70 M130 70 m-9 0 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M130 70 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0',
+    'M100 124 C98 108 104 100 102 88',
+  ],
+  away: [
+    'M24 140 C44 100 40 60 62 30 M60 140 C64 110 80 90 76 52 M140 140 C136 110 120 90 124 52 M176 140 C156 100 160 60 138 30',
+    'M50 92 l-6 -4 M54 72 l6 -4 M70 104 l-6 2 M128 104 l6 2 M146 72 l-6 -4 M150 92 l6 -4',
+    'M86 84 C90 80 94 80 96 84 C94 88 90 88 86 84 Z M104 84 C106 80 110 80 114 84 C110 88 106 88 104 84 Z',
+  ],
+};
+
+/* ---------- the rollers: drawn once here, from a seeded random, so every visit grows the same ivy ---------- */
+let seed = 17;
+const rnd = () => {
+  seed = (seed * 9301 + 49297) % 233280;
+  return seed / 233280;
+};
+const f = (n: number) => n.toFixed(1);
+// an ivy leaf, heart-shaped, its stalk at 0,0 and its tip pointing up
+const IVY = 'M0 0 C-7 -2 -11 -9 -7 -15 C-5 -18 -2 -17 0 -14 C2 -17 5 -18 7 -15 C11 -9 7 -2 0 0 Z';
+const IVY_VEIN = 'M0 -1 V-13 M0 -6 L-5 -10 M0 -6 L5 -10';
+type Leaf = { x: number; y: number; r: number; s: number; tone: number };
+type Bloom = { x: number; y: number; s: number; kind: 'flower' | 'berry' };
+const buildRoller = () => {
+  const L = 1000;
+  // two stems winding round the rod in opposite phase; the stretches behind the rod are drawn darker, under it
+  const stems: { front: string[]; back: string[] }[] = [];
+  for (const phase of [0, Math.PI]) {
+    const front: string[] = [];
+    const back: string[] = [];
+    let seg: [number, number][] = [];
+    let wasFront = true;
+    for (let x = 30; x <= L - 30; x += 6) {
+      const a = x / 46 + phase + Math.sin(x / 190) * 0.6;
+      const y = 40 + Math.sin(a) * 19;
+      const isFront = Math.cos(a) > 0;
+      if (isFront !== wasFront && seg.length > 1) {
+        (wasFront ? front : back).push(seg.map(([px, py], i) => `${i ? 'L' : 'M'}${f(px)} ${f(py)}`).join(' '));
+        seg = [seg[seg.length - 1]];
+      }
+      seg.push([x, y]);
+      wasFront = isFront;
+    }
+    (wasFront ? front : back).push(seg.map(([px, py], i) => `${i ? 'L' : 'M'}${f(px)} ${f(py)}`).join(' '));
+    stems.push({ front, back });
+  }
+  const leaves: Leaf[] = [];
+  for (let x = 40; x < L - 40; x += 13 + rnd() * 16) {
+    const up = rnd() < 0.5;
+    leaves.push({ x: x + rnd() * 6, y: up ? 20 + rnd() * 8 : 56 + rnd() * 10, r: (up ? 180 : 0) + (rnd() - 0.5) * 110, s: 0.75 + rnd() * 0.75, tone: Math.floor(rnd() * 3) });
+  }
+  const blooms: Bloom[] = [];
+  for (let x = 90; x < L - 90; x += 70 + rnd() * 90) blooms.push({ x, y: 18 + rnd() * 46, s: 0.8 + rnd() * 0.5, kind: rnd() < 0.7 ? 'flower' : 'berry' });
+  // tendrils hanging from the roller over the edge of the sheet
+  const hangs: string[] = [];
+  for (let x = 120; x < L - 120; x += 110 + rnd() * 140) {
+    const len = 22 + rnd() * 30;
+    hangs.push(`M${f(x)} 58 C${f(x - 6)} ${f(58 + len * 0.4)} ${f(x + 8)} ${f(58 + len * 0.7)} ${f(x + 2)} ${f(58 + len)} c-4 3 -8 0 -5 -4`);
+  }
+  return { stems, leaves, blooms, hangs };
+};
+const roller = buildRoller();
+const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
+---
+
+<section class="scr wrap" aria-labelledby="scr-title" data-scr>
+
+  <div class="scr__body" data-scr-body>
+    {
+      ['top', 'bot'].map((pos) => (
+        <div class:list={['roll', `roll--${pos}`]} aria-hidden="true">
+          <svg viewBox="0 0 1000 120" preserveAspectRatio="xMidYMin meet">
+            <defs>
+              <linearGradient id={`wood-${pos}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#6b4528" />
+                <stop offset="0.3" stop-color="#a5754a" />
+                <stop offset="0.55" stop-color="#7a4f2c" />
+                <stop offset="1" stop-color="#2a180b" />
+              </linearGradient>
+              <radialGradient id={`knob-${pos}`} cx="0.35" cy="0.3" r="0.75">
+                <stop offset="0" stop-color="#c08c57" />
+                <stop offset="0.6" stop-color="#6e4523" />
+                <stop offset="1" stop-color="#2a170a" />
+              </radialGradient>
+            </defs>
+            {/* stems behind the rod */}
+            {roller.stems.map((s) => s.back.map((d) => <path class="roll__stem roll__stem--back" d={d} />))}
+            {/* the rod, its grain and its carved ends */}
+            <rect x="40" y="26" width="920" height="28" rx="14" fill={`url(#wood-${pos})`} />
+            <path class="roll__grain" d="M60 33 C300 31 520 35 940 32 M70 41 C340 43 600 39 930 42 M80 48 C360 46 640 50 920 47" />
+            <path d="M62 32 H938" stroke="rgb(255 228 186 / 0.25)" stroke-width="2.5" stroke-linecap="round" />
+            {[66, 934].map((x) => (
+              <rect x={x - 4} y="24" width="8" height="32" rx="2" fill="#4a2e17" />
+            ))}
+            {[0, 1].map((side) => {
+              const x = side ? 970 : 30;
+              const k = side ? -1 : 1;
+              return (
+                <g>
+                  <ellipse cx={x} cy="40" rx="13" ry="21" fill={`url(#knob-${pos})`} />
+                  <ellipse cx={x - k * 15} cy="40" rx="9" ry="12" fill={`url(#knob-${pos})`} />
+                  <circle cx={x - k * 26} cy="40" r="6" fill={`url(#knob-${pos})`} />
+                  <path d={`M${x - k * 6} 22 V58 M${x + k * 4} 24 V56`} stroke="rgb(40 22 8 / 0.5)" stroke-width="1.2" />
+                </g>
+              );
+            })}
+            {/* stems in front, leaves, blooms and hanging tendrils */}
+            {roller.stems.map((s) => s.front.map((d) => <path class="roll__stem" d={d} />))}
+            {roller.hangs.map((d) => (
+              <path class="roll__hang" d={d} />
+            ))}
+            {roller.leaves.map((l) => (
+              <g transform={`translate(${f(l.x)} ${f(l.y)}) rotate(${f(l.r)}) scale(${f(l.s)})`}>
+                <path d={IVY} fill={TONES[l.tone]} stroke="#24391a" stroke-width="0.7" />
+                <path d={IVY_VEIN} class="roll__vein" />
+              </g>
+            ))}
+            {roller.blooms.map((b) =>
+              b.kind === 'flower' ? (
+                <g transform={`translate(${f(b.x)} ${f(b.y)}) scale(${f(b.s)})`} class="roll__flower">
+                  {[0, 72, 144, 216, 288].map((a) => (
+                    <ellipse cx="0" cy="-3.2" rx="2" ry="3.2" transform={`rotate(${a})`} />
+                  ))}
+                  <circle r="1.6" class="roll__flower-eye" />
+                </g>
+              ) : (
+                <g transform={`translate(${f(b.x)} ${f(b.y)}) scale(${f(b.s)})`} class="roll__berry">
+                  <circle cx="-2.4" cy="0" r="2.4" />
+                  <circle cx="2.2" cy="-1" r="2.2" />
+                  <circle cx="0" cy="2.4" r="2.3" />
+                </g>
+              ),
+            )}
+          </svg>
+        </div>
+      ))
+    }
+
+    <div class="sheet" data-scr-sheet>
+      <svg class="parch__vines" data-scr-vines aria-hidden="true"></svg>
+      <div class="parch" data-scr-parch>
+        <span class="parch__frame" aria-hidden="true">
+          {['tl', 'tr', 'bl', 'br'].map((c) => (
+            <svg class:list={['corner', `corner--${c}`]} viewBox="0 0 60 60">
+              <path d="M4 56 V4 H56" />
+              <path d="M10 50 V10 H50" />
+              <path d="M10 10 C20 14 26 22 28 32 M10 10 C16 18 24 22 34 22" />
+              <path d="M28 32 C24 30 22 26 23 22 C27 24 29 28 28 32 Z M34 22 C30 18 30 14 32 11 C35 14 36 18 34 22 Z" />
+            </svg>
+          ))}
+        </span>
+        <div class="parch__in">
+          <header class="scr__head">
+            <h2 class="scr__title" id="scr-title">{title}</h2>
+            <p class="scr__lead">{lead}</p>
+            <svg class="parch__sprig" viewBox="0 0 220 24" aria-hidden="true">
+              <path d="M4 12 H86 M134 12 H216 M110 4 C102 4 98 12 110 20 C122 12 118 4 110 4 Z M86 12 C92 6 98 6 102 9 M134 12 C128 6 122 6 118 9 M60 12 C64 8 68 8 70 10 M160 12 C156 8 152 8 150 10" />
+            </svg>
+          </header>
+          {
+            entries.map((e, i) => {
+              const pic = artFor(e.id);
+              return (
+                <>
+                  {i > 0 && (
+                    <svg class="parch__sprig" viewBox="0 0 220 24" aria-hidden="true">
+                      <path d="M4 12 H86 M134 12 H216 M110 4 C102 4 98 12 110 20 C122 12 118 4 110 4 Z M86 12 C92 6 98 6 102 9 M134 12 C128 6 122 6 118 9 M60 12 C64 8 68 8 70 10 M160 12 C156 8 152 8 150 10" />
+                    </svg>
+                  )}
+                  <article class="entry">
+                    <div class="entry__pic">
+                    <figure class="plate" aria-hidden="true">
+                      {pic ? (
+                        <Picture src={pic} alt="" formats={['avif', 'webp']} fallbackFormat="webp" widths={[360, 720]} sizes="(max-width: 760px) 80vw, 400px" />
+                      ) : (
+                        <svg viewBox="0 0 200 150">
+                          {(PLATE[e.id] ?? []).map((d) => (
+                            <path d={d} />
+                          ))}
+                        </svg>
+                      )}
+                    </figure>
+                    {e.note && (
+                      <p class="slip" style={`--tilt:${i % 2 ? 3 : -4}deg`}>
+                        <svg class="slip__pin" viewBox="0 0 20 40" aria-hidden="true">
+                          <path d="M10 2 C13 10 12 24 10 38 C8 24 7 10 10 2 Z" />
+                        </svg>
+                        {e.note}
+                      </p>
+                    )}
+                    </div>
+                    <div class="entry__text">
+                      <h3 class="entry__title">{e.title}</h3>
+                      <p class="entry__p">
+                        <span class="entry__cap" aria-hidden="true">
+                          {e.text[0]}
+                        </span>
+                        <span class="sr-only">{e.text[0]}</span>
+                        {e.text.slice(1)}
+                      </p>
+                    </div>
+                  </article>
+                </>
+              );
+            })
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .scr {
+    padding-block: var(--section-y);
+  }
+  /* the scroll opens with its own title, in the ink of the page */
+  .scr__head {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    text-align: center;
+  }
+  .scr__title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: var(--fs-d2);
+    line-height: 1;
+    color: var(--ink);
+  }
+  .scr__lead {
+    max-width: 38rem;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: rgb(45 36 24 / 0.82);
+    text-wrap: balance;
+  }
+
+  .scr__body {
+    --roll-h: clamp(3.2rem, 7vw, 6.4rem);
+    --open: 100%;
+    position: relative;
+    padding-top: calc(var(--roll-h) * 0.3);
+    filter: drop-shadow(0 26px 34px rgb(0 0 0 / 0.55));
+  }
+  .roll {
+    position: absolute;
+    left: -2.5%;
+    right: -2.5%;
+    z-index: 3;
+    height: calc(var(--roll-h) * 1.5);
+    pointer-events: none;
+  }
+  .roll svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .roll--top {
+    top: calc(var(--roll-h) * -0.05);
+  }
+  /* the lower roller rides on the edge of the open sheet */
+  .roll--bot {
+    top: calc(var(--roll-h) * 0.3 + var(--open) - var(--roll-h) * 0.34);
+  }
+  .roll__stem {
+    fill: none;
+    stroke: #3a5627;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .roll__stem--back {
+    stroke: #1f3015;
+    stroke-width: 2.6;
+  }
+  .roll__grain {
+    fill: none;
+    stroke: rgb(40 22 8 / 0.35);
+    stroke-width: 0.8;
+  }
+  .roll__hang {
+    fill: none;
+    stroke: #4d6f34;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+  .roll__vein {
+    fill: none;
+    stroke: rgb(220 240 190 / 0.35);
+    stroke-width: 0.6;
+  }
+  .roll__flower ellipse {
+    fill: #eef2e2;
+    stroke: rgb(60 80 50 / 0.4);
+    stroke-width: 0.3;
+  }
+  .roll__flower-eye {
+    fill: #e9b24f;
+  }
+  .roll__berry circle {
+    fill: #6fbdb0;
+    stroke: #23463f;
+    stroke-width: 0.5;
+  }
+  .roll--bot .roll__hang {
+    display: none;
+  }
+
+  /* ---------- the sheet: unrolled by a clip, with deckled sides ---------- */
+  .sheet {
+    position: relative;
+    clip-path: inset(0 -40px calc(100% - var(--open)) -40px);
+  }
+  .parch {
+    --ink: #2d2418;
+    --rule: rgb(45 36 24 / 0.42);
+    position: relative;
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse 30% 18% at 22% 30%, rgb(140 100 46 / 0.1), transparent 70%),
+      radial-gradient(ellipse 26% 14% at 78% 64%, rgb(140 100 46 / 0.08), transparent 70%),
+      radial-gradient(circle at 64% 12%, rgb(130 90 40 / 0.14) 0 3px, transparent 8px),
+      radial-gradient(circle at 12% 78%, rgb(130 90 40 / 0.12) 0 2px, transparent 6px),
+      radial-gradient(130% 80% at 50% 50%, transparent 55%, rgb(120 84 38 / 0.32) 100%),
+      linear-gradient(90deg, rgb(110 78 36 / 0.26), transparent 4%, transparent 96%, rgb(110 78 36 / 0.26)),
+      linear-gradient(180deg, #ebe0c4, #e3d6b5 40%, #dccca6);
+    clip-path: polygon(
+      0.6% 0,
+      99.4% 0,
+      99.9% 4%,
+      99.3% 9%,
+      99.8% 15%,
+      99.2% 22%,
+      99.7% 30%,
+      99.1% 37%,
+      99.8% 45%,
+      99.3% 52%,
+      99.9% 60%,
+      99.2% 68%,
+      99.7% 76%,
+      99.1% 83%,
+      99.8% 91%,
+      99.4% 100%,
+      0.5% 100%,
+      0.1% 93%,
+      0.7% 86%,
+      0.2% 79%,
+      0.8% 71%,
+      0.1% 63%,
+      0.6% 55%,
+      0% 47%,
+      0.7% 39%,
+      0.2% 31%,
+      0.8% 23%,
+      0.1% 15%,
+      0.6% 7%
+    );
+  }
+  /* vellum grain and mottling: generated noise, seamless however long the sheet is */
+  .parch::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.12 0 0 0 0.2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.008' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.32 0 0 0 0 0.15 0 0 0 0.45 -0.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+  }
+  .parch__vines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .parch__vines :global(.v-stem) {
+    fill: none;
+    stroke: #3b5a28;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+  .parch__vines :global(.v-stem--thin) {
+    stroke: #557a3a;
+    stroke-width: 1.3;
+  }
+  .parch__vines :global(.v-leaf) {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transition:
+      transform 0.7s var(--ease-out),
+      opacity 0.4s;
+  }
+  .parch__vines :global(.v-leaf.is-hidden) {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  .parch__vines :global(.v-tendril) {
+    fill: none;
+    stroke: #5b7f3d;
+    stroke-width: 1.1;
+    stroke-linecap: round;
+  }
+  .parch__vines :global(.v-vein) {
+    fill: none;
+    stroke: rgb(220 240 190 / 0.4);
+    stroke-width: 0.6;
+  }
+  .parch__vines :global(.v-petal) {
+    fill: #eef2e2;
+  }
+  .parch__vines :global(.v-eye) {
+    fill: #e9b24f;
+  }
+  .parch__vines :global(.v-berry) {
+    fill: #6fbdb0;
+    stroke: #23463f;
+    stroke-width: 0.5;
+  }
+
+  /* a thin double frame inside the sheet with sprigs in the corners */
+  .parch__frame {
+    position: absolute;
+    inset: clamp(1.4rem, 2.6vw, 2.2rem) clamp(2.6rem, 5vw, 4.2rem);
+    z-index: 1;
+    pointer-events: none;
+    border: 1px solid var(--rule);
+    outline: 1px solid rgb(45 36 24 / 0.18);
+    outline-offset: 5px;
+  }
+  .corner {
+    position: absolute;
+    width: 54px;
+    height: 54px;
+  }
+  .corner path {
+    fill: none;
+    stroke: #4a6a32;
+    stroke-width: 1.1;
+    stroke-linecap: round;
+  }
+  .corner path:last-child {
+    fill: rgb(90 130 60 / 0.35);
+  }
+  .corner--tl {
+    top: -8px;
+    left: -8px;
+  }
+  .corner--tr {
+    top: -8px;
+    right: -8px;
+    transform: scaleX(-1);
+  }
+  .corner--bl {
+    bottom: -8px;
+    left: -8px;
+    transform: scaleY(-1);
+  }
+  .corner--br {
+    bottom: -8px;
+    right: -8px;
+    transform: scale(-1, -1);
+  }
+
+  .parch__in {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    gap: clamp(1.75rem, 3vw, 2.5rem);
+    padding: clamp(3.75rem, 6vw, 5.25rem) clamp(4.5rem, 8vw, 7.5rem) clamp(4.25rem, 7vw, 6rem);
+  }
+  .parch__sprig {
+    justify-self: center;
+    width: 11rem;
+  }
+  .parch__sprig path {
+    fill: none;
+    stroke: #4a6a32;
+    stroke-width: 1.1;
+    stroke-linecap: round;
+  }
+
+  /* plate · text · outer margin */
+  .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: center;
+  }
+  .plate {
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--rule);
+    outline: 1px solid rgb(45 36 24 / 0.2);
+    outline-offset: 4px;
+    background: rgb(120 90 40 / 0.06);
+  }
+  .plate :global(img),
+  .plate svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+  }
+  .plate path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .entry__title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.7rem, 1.1rem + 1.3vw, 2.4rem);
+    line-height: 1.05;
+    margin-bottom: 0.75rem;
+  }
+  .entry__p {
+    font-size: 1rem;
+    line-height: 1.62;
+    text-wrap: pretty;
+  }
+  /* an illuminated initial: gold on moss, three lines deep */
+  .entry__cap {
+    float: left;
+    display: grid;
+    place-items: center;
+    width: 3.85rem;
+    height: 3.85rem;
+    margin: 0.3rem 0.85rem 0 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 2.7rem;
+    line-height: 1;
+    color: #f1dc9c;
+    background:
+      radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.12), transparent 60%),
+      linear-gradient(150deg, #4c6d33, #26391a);
+    box-shadow:
+      inset 0 0 0 2px #2c4420,
+      inset 0 0 0 3px #b89a52;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .entry__text {
+    max-width: 40rem;
+  }
+  /* a note in someone else's hand, on a scrap of paper pinned to the corner of the picture with a thorn */
+  .entry__pic {
+    position: relative;
+  }
+  .slip {
+    position: absolute;
+    right: -1.5rem;
+    bottom: -1.4rem;
+    z-index: 2;
+    max-width: 14rem;
+    padding: 0.75rem 0.9rem 0.7rem;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: #7c3a20;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.12 0 0 0 0.18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      linear-gradient(170deg, #efe6cf, #e2d4b2);
+    clip-path: polygon(0 3%, 6% 0, 40% 2%, 72% 0, 100% 3%, 98% 40%, 100% 76%, 97% 100%, 60% 97%, 24% 100%, 2% 97%, 0 60%);
+    filter: drop-shadow(0 3px 4px rgb(60 40 20 / 0.25));
+    transform: rotate(var(--tilt, -3deg));
+  }
+  .slip__pin {
+    position: absolute;
+    top: -0.55rem;
+    left: 50%;
+    width: 0.7rem;
+    height: 1.4rem;
+    transform: translateX(-50%) rotate(18deg);
+  }
+  .slip__pin path {
+    fill: #4a3320;
+    stroke: #2a1c10;
+    stroke-width: 0.8;
+  }
+
+  @media (max-width: 760px) {
+    .slip {
+      right: -0.5rem;
+    }
+  }
+  @media (max-width: 760px) {
+    .roll {
+      left: -1.5%;
+      right: -1.5%;
+    }
+    .entry {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .plate {
+      max-width: 22rem;
+    }
+    .parch__in {
+      padding-inline: 2.6rem;
+    }
+    .parch__frame {
+      inset: 1.2rem 1.6rem;
+    }
+    .corner {
+      width: 36px;
+      height: 36px;
+    }
+  }
+</style>
+
+<script>
+  import { ScrollTrigger, reduced } from '~/scripts/core';
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag: string, attrs: Record<string, string | number>) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    return e;
+  };
+  const IVY = 'M0 0 C-7 -2 -11 -9 -7 -15 C-5 -18 -2 -17 0 -14 C2 -17 5 -18 7 -15 C11 -9 7 -2 0 0 Z';
+  const VEIN = 'M0 -1 V-13 M0 -6 L-5 -10 M0 -6 L5 -10';
+  const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
+
+  document.querySelectorAll<HTMLElement>('[data-scr]').forEach((root) => {
+    const body = root.querySelector<HTMLElement>('[data-scr-body]')!;
+    const parch = root.querySelector<HTMLElement>('[data-scr-parch]')!;
+    const svg = root.querySelector<SVGSVGElement>('[data-scr-vines]')!;
+    let H = 0;
+    let Wd = 0;
+
+    // ivy down both deckled edges: two stems twining, heart-shaped leaves, now and then a flower or berries
+    const grow = () => {
+      svg.replaceChildren();
+      const W = parch.offsetWidth;
+      H = parch.offsetHeight;
+      Wd = W;
+      // drawn at its real size in pixels, never scaled, so the ivy always sits on the edges
+      svg.removeAttribute('viewBox');
+      svg.style.width = `${W}px`;
+      svg.style.height = `${H}px`;
+      let seed = 7;
+      const rnd = () => {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+      };
+      const narrow = W < 600;
+      const inset = narrow ? 8 : 16;
+      const k = narrow ? 0.6 : 1;
+      const at = (side: number, y: number, ph: number) => {
+        const base = side ? W - inset : inset;
+        const dir = side ? -1 : 1;
+        return base + dir * (Math.sin(y / 64 + side * 2 + ph) * 8 + Math.sin(y / 21 + side + ph) * 3) * k;
+      };
+      for (const side of [0, 1]) {
+        for (const [ph, cls] of [
+          [0, 'v-stem'],
+          [Math.PI * 0.8, 'v-stem v-stem--thin'],
+        ] as const) {
+          const pts: string[] = [];
+          for (let y = -10; y <= H + 10; y += 10) pts.push(`${pts.length ? 'L' : 'M'}${at(side, y, ph).toFixed(1)} ${y}`);
+          svg.appendChild(mk('path', { d: pts.join(' '), class: cls }));
+        }
+        for (let y = 26 + rnd() * 16; y < H - 10; y += 18 + rnd() * 24) {
+          const x = at(side, y, 0);
+          const out = rnd() < 0.62 ? (side ? -1 : 1) : side ? 1 : -1;
+          const ang = out > 0 ? 70 + rnd() * 60 : -70 - rnd() * 60;
+          const s = (0.75 + rnd() * 0.7) * k;
+          const g = mk('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(0)}) scale(${s.toFixed(2)})` });
+          const leaf = mk('g', { class: 'v-leaf' });
+          leaf.appendChild(mk('path', { d: IVY, fill: TONES[Math.floor(rnd() * 3)], stroke: '#24391a', 'stroke-width': 0.7 }));
+          leaf.appendChild(mk('path', { d: VEIN, class: 'v-vein' }));
+          g.appendChild(leaf);
+          svg.appendChild(g);
+          const r = rnd();
+          if (r < 0.1) {
+            const fl = mk('g', { class: 'v-leaf', transform: `translate(${(x + (side ? -10 : 10) * k).toFixed(1)} ${(y + 6).toFixed(1)}) scale(${k})` });
+            for (const a of [0, 72, 144, 216, 288]) fl.appendChild(mk('ellipse', { cx: 0, cy: -3.2, rx: 2, ry: 3.2, transform: `rotate(${a})`, class: 'v-petal' }));
+            fl.appendChild(mk('circle', { r: 1.6, class: 'v-eye' }));
+            svg.appendChild(fl);
+          } else if (r < 0.16) {
+            const br = mk('g', { class: 'v-leaf', transform: `translate(${(x + (side ? -8 : 8) * k).toFixed(1)} ${(y + 8).toFixed(1)}) scale(${k})` });
+            for (const [cx, cy, rr] of [
+              [-2.4, 0, 2.4],
+              [2.2, -1, 2.2],
+              [0, 2.4, 2.3],
+            ])
+              br.appendChild(mk('circle', { cx, cy, r: rr, class: 'v-berry' }));
+            svg.appendChild(br);
+          } else if (r < 0.26) {
+            const dir = side ? -1 : 1;
+            const t = mk('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)} c${dir * 10 * k} -4 ${dir * 14 * k} -14 ${dir * 6 * k} -18 c-4 -2 -7 2 -4 5`, class: 'v-tendril v-leaf' });
+            svg.appendChild(t);
+          }
+        }
+      }
+    };
+
+    const set = (open: number) => {
+      body.style.setProperty('--open', `${open.toFixed(1)}px`);
+      // the ivy is already in place along the whole sheet; the unrolling clip alone reveals it
+    };
+
+    grow();
+    // without motion the sheet stays fully open (--open: 100% in the styles), whatever its height becomes
+    if (reduced) return;
+    const state = { p: 0 };
+    const MIN = 160;
+    const apply = () => set(MIN + (H - MIN) * state.p);
+    apply();
+    // the sheet unrolls under the reader's eyes: the lower roller stays a little above the bottom of the screen
+    const st = ScrollTrigger.create({
+      trigger: parch,
+      start: 'top 70%',
+      end: 'bottom 88%',
+      scrub: 0.6,
+      onUpdate: (self) => {
+        state.p = self.progress;
+        apply();
+      },
+    });
+    let rt = 0;
+    new ResizeObserver(() => {
+      clearTimeout(rt);
+      rt = window.setTimeout(() => {
+        // a new width or height means the ivy has to be grown again along the new edges
+        if (Math.abs(parch.offsetHeight - H) > 4 || Math.abs(parch.offsetWidth - Wd) > 2) {
+          grow();
+          apply();
+          st.refresh();
+        }
+      }, 200);
+    }).observe(parch);
+  });
+</script>

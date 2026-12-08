@@ -1,0 +1,53 @@
+---
+import Base from '~/layouts/Base.astro';
+import WorldHero from '~/components/world/WorldHero.astro';
+import Gazette from '~/components/world/ossmark/Gazette.astro';
+import Heart from '~/components/world/ossmark/Heart.astro';
+import VellmouthMap from '~/components/world/ossmark/VellmouthMap.astro';
+import Magic from '~/components/world/ossmark/Magic.astro';
+import Workbench from '~/components/world/ossmark/Workbench.astro';
+import WorldFaces from '~/components/world/WorldFaces.astro';
+import WorldCycle from '~/components/world/WorldCycle.astro';
+import WorldNext from '~/components/world/WorldNext.astro';
+import { locales, t, url, worldName, type Locale } from '~/i18n';
+import { worlds, worldBySlug } from '~/data/worlds';
+import { cycleByWorld } from '~/data/books';
+
+export function getStaticPaths() {
+  return locales.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Locale;
+const d = t(lang);
+const p = d.pages.ossmark;
+const world = worldBySlug.ossmark;
+// the next world in the order of the weave
+const next = worlds[(worlds.indexOf(world) + 1) % worlds.length];
+---
+
+<Base lang={lang} title={worldName(lang, world.slug)} description={p.meta.description} tint={world.accent} theme="ossmark">
+  <WorldHero lang={lang} world={world} will={d.worlds.ossmark.will} line={p.hero.line} />
+  <Gazette {...p.world} />
+  <Heart {...p.heart} />
+  <VellmouthMap title={p.map.title} book={p.map.book} zoomIn={p.map.zoomIn} zoomOut={p.map.zoomOut} turn={p.map.turn} places={p.map.places} />
+  <Magic {...p.magic} />
+  <Workbench t={p.bench} />
+  <WorldFaces lang={lang} world="ossmark" title={p.faces.title} lead={p.faces.lead} people={p.faces.people} />
+  <WorldCycle
+    lang={lang}
+    cycle={cycleByWorld.ossmark}
+    plot={p.cycle.plot}
+    blurbs={p.cycle.books.map((b) => b.blurb)}
+    read={p.cycle.read}
+    stores={p.cycle.stores}
+    bookWord={p.map.book}
+    accent={world.accent}
+  />
+  <WorldNext lang={lang} world={next} line={d.worlds[next.slug].line} label={p.next.label} href={url(lang, next.slug)} />
+</Base>
+
+<script>
+  // the world's own sky behind the page (layouts/Base.astro draws the canvas)
+  import { initOssmarkBg } from '~/scripts/world/ossmark-bg';
+  const sky = document.querySelector<HTMLCanvasElement>('[data-worldbg="ossmark"]');
+  if (sky) initOssmarkBg(sky);
+</script>

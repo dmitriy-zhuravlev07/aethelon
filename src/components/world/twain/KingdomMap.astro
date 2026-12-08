@@ -1,0 +1,1041 @@
+---
+/**
+ * The map of Calvere (scripts/world/twain-map.ts): a chart laid across the whole width of the page, with the
+ * title and the list of regions lettered in the open sea. Choosing a region flies the camera into it,
+ * everything else sinks into the dusk, the region's banner unrolls from the top edge over the sea, and its
+ * places get cartouches written on the map itself. Back to the kingdom flies out again.
+ */
+import { cycleByWorld } from '~/data/books';
+import type { KingdomMapContent, RegionId } from '~/i18n/twain/map.en';
+import KingdomArms from './KingdomArms.astro';
+import { FEATURE_SPOTS, PLACE_SPOTS, REGION_ORDER, REGION_SPOTS, type CardDir } from './kingdom-places';
+
+type Props = KingdomMapContent;
+const { title, lead, legend, back, prev, next, places: placesLabel, features, regions } = Astro.props;
+const books = cycleByWorld.twain.books;
+const ordered = REGION_ORDER.map((id) => regions.find((r) => r.id === id)!).filter(Boolean);
+// places are numbered within their region: the same number on the chart's mark and in the banner's list
+const allPlaces = ordered.flatMap((r) => r.places.map((p, i) => ({ ...p, region: r.id as RegionId, n: i + 1 })));
+const neighbour = (i: number, d: number) => ordered[(i + d + ordered.length) % ordered.length];
+const ANGLE: Record<CardDir, number> = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: -135, n: -90, ne: -45 };
+const bookTitles = (ns: number[]) => ns.map((n) => books[n - 1]?.title).filter(Boolean);
+---
+
+<section class="kmap" data-kmap aria-labelledby="kmap-title">
+  <div class="kmap__frame">
+    <div class="kmap__side" data-kmap-side>
+      <header class="kmap__head">
+        <h2 id="kmap-title" class="kmap__title display" data-reveal>{title}</h2>
+        <p class="kmap__lead" data-reveal data-reveal-delay="0.06">{lead}</p>
+      </header>
+
+      <ul class="kmap__legend" aria-label={legend}>
+        {
+          ordered.map((r, i) => (
+            <li data-reveal data-reveal-delay={(0.1 + i * 0.05).toFixed(2)}>
+              <button type="button" class="leg" data-region-btn={r.id} aria-expanded="false" aria-controls={`kmap-ban-${r.id}`}>
+                <KingdomArms region={r.id} width={44} class="leg__arms" />
+                <span class="leg__text">
+                  <span class="leg__name">{r.name}</span>
+                  <span class="leg__line">{r.line}</span>
+                </span>
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+
+      <div class="kmap__banners">
+        {
+          ordered.map((r, i) => {
+            const spot = REGION_SPOTS[r.id];
+            const pv = neighbour(i, -1);
+            const nx = neighbour(i, 1);
+            return (
+              <article class="ban" id={`kmap-ban-${r.id}`} data-banner={r.id} aria-labelledby={`kmap-ban-${r.id}-h`} style={`--c1:${spot.cloth[0]};--c2:${spot.cloth[1]};--tint:${spot.tint}`} hidden>
+                <div class="ban__hang" data-hang>
+                  <span class="ban__rod" aria-hidden="true" />
+                  <div class="ban__clip">
+                    <div class="ban__cloth">
+                      <span class="ban__edge" aria-hidden="true" />
+                      <span class="ban__body" aria-hidden="true" />
+                      <span class="ban__trim" aria-hidden="true" />
+                      <div class="ban__content">
+                        <span data-ban-part>
+                          <KingdomArms region={r.id} width={112} class="ban__arms" />
+                        </span>
+                        <h3 id={`kmap-ban-${r.id}-h`} class="ban__name display" tabindex="-1" data-ban-title data-ban-part>
+                          {r.name}
+                        </h3>
+                        <p class="ban__line" data-ban-part>
+                          {r.line}
+                        </p>
+                        <span class="ban__rule" aria-hidden="true" data-ban-part />
+                        <p class="ban__text" data-ban-part>
+                          {r.text}
+                        </p>
+                        <ul class="ban__places" aria-label={placesLabel} data-ban-part>
+                          {r.places.map((p, k) => (
+                            <li data-place-item={p.id}>
+                              <span class="pnum ban__pnum" aria-hidden="true">
+                                <span>{k + 1}</span>
+                              </span>
+                              <span class="ban__ptext">
+                                <span class="ban__pname">{p.name}</span>
+                                <span class="ban__pnote">{p.note}</span>
+                                {p.books.length > 0 && <span class="ban__pbooks">{bookTitles(p.books).join(' · ')}</span>}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                  <span class="ban__roller" aria-hidden="true" />
+                </div>
+                <div class="ban__nav">
+                  <button type="button" class="kbtn kbtn--arrow" data-go={pv.id} data-step="prev" aria-label={`${prev}: ${pv.name}`}>
+                    <span class="kbtn__edge" aria-hidden="true" />
+                    <span class="kbtn__body" aria-hidden="true" />
+                    <svg class="kbtn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M10 3 5 8l5 5" />
+                    </svg>
+                  </button>
+                  <button type="button" class="kbtn" data-back>
+                    <span class="kbtn__edge" aria-hidden="true" />
+                    <span class="kbtn__body" aria-hidden="true" />
+                    <span class="kbtn__text">{back}</span>
+                  </button>
+                  <button type="button" class="kbtn kbtn--arrow" data-go={nx.id} data-step="next" aria-label={`${next}: ${nx.name}`}>
+                    <span class="kbtn__edge" aria-hidden="true" />
+                    <span class="kbtn__body" aria-hidden="true" />
+                    <svg class="kbtn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M6 3l5 5-5 5" />
+                    </svg>
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        }
+      </div>
+    </div>
+
+    <div class="kmap__stage" data-kmap-stage>
+      <canvas class="kmap__canvas" data-kmap-canvas aria-hidden="true"></canvas>
+
+      <div class="kmap__overlay" aria-hidden="true">
+        {
+          features.map((f) => {
+            const s = FEATURE_SPOTS[f.id];
+            return (
+              <span class={`flabel flabel--${s.kind}`} data-at data-x={s.x} data-y={s.y} data-flabel={f.id} style={`--rot:${s.rot ?? 0}deg`}>
+                <span>{f.name}</span>
+              </span>
+            );
+          })
+        }
+        {
+          ordered.map((r) => {
+            const l = REGION_SPOTS[r.id].label;
+            return (
+              <span class="rlabel" data-at data-x={l.x} data-y={l.y} data-rlabel={r.id} data-name={r.name} style={`--rot:${l.rot ?? 0}deg`}>
+                <span>{r.name}</span>
+              </span>
+            );
+          })
+        }
+        {
+          allPlaces
+            .filter((p) => PLACE_SPOTS[p.id].overview)
+            .map((p) => {
+              const s = PLACE_SPOTS[p.id];
+              return (
+                <span class:list={['tlabel', { 'tlabel--capital': s.kind === 'capital', 'tlabel--lake': s.kind === 'lake' }]} data-at data-x={s.x} data-y={s.y} data-tlabel={p.id}>
+                  <span>{p.name}</span>
+                </span>
+              );
+            })
+        }
+      </div>
+
+      <ul class="kmap__places">
+        {
+          allPlaces.map((p) => {
+            const s = PLACE_SPOTS[p.id];
+            return (
+              <li class={`kpl kpl--${s.dir}`} data-at data-x={s.x} data-y={s.y} data-place={p.id} data-region={p.region} style={`--a:${ANGLE[s.dir]}deg`}>
+                <span class="kpl__mark" data-mark aria-hidden="true">
+                  <span class="pnum">
+                    <span>{p.n}</span>
+                  </span>
+                </span>
+                <span class="kpl__lead" aria-hidden="true" />
+                <div class="kpl__card" data-card>
+                  <button type="button" class="kpl__name" aria-pressed="false">
+                    {p.name}
+                  </button>
+                  <p class="kpl__note">{p.note}</p>
+                  {p.books.length > 0 && (
+                    <p class="kpl__books">
+                      {bookTitles(p.books).map((t, i) => (
+                        <>
+                          {i > 0 && <span class="kpl__dot" aria-hidden="true" />}
+                          <span>{t}</span>
+                        </>
+                      ))}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })
+        }
+      </ul>
+
+    </div>
+  </div>
+</section>
+
+<style>
+  .kmap {
+    --side-w: clamp(16.5rem, 23vw, 22.5rem);
+    --side-x: max(var(--gutter), calc((100vw - var(--maxw)) / 2 + var(--gutter)));
+    position: relative;
+    padding-block: calc(var(--section-y) * 0.4);
+  }
+  .kmap__frame {
+    position: relative;
+    display: grid;
+  }
+
+  /* ---------- the chart ---------- */
+  .kmap__stage {
+    grid-area: 1 / 1;
+    position: relative;
+    height: clamp(560px, 62.5vw, 100svh);
+    overflow: hidden;
+    container-type: inline-size;
+    touch-action: pan-y;
+  }
+  .kmap__stage.is-pointing {
+    cursor: pointer;
+  }
+  .kmap__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* the chart has no frame: its top and bottom fade into the page */
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 10%, #000 88%, transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 10%, #000 88%, transparent);
+  }
+  .kmap__overlay,
+  .kmap__places {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  [data-at] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    will-change: transform;
+  }
+
+  /* names lettered on the chart: regions, towns, the sea and the rivers */
+  .rlabel > span,
+  .tlabel > span,
+  .flabel > span {
+    position: absolute;
+    left: 0;
+    top: 0;
+    white-space: nowrap;
+    text-transform: uppercase;
+    transition:
+      opacity 0.9s var(--ease-out),
+      color 0.5s;
+  }
+  /* letter-spacing trails the last letter too: an equal pad before the first keeps the word on its centre.
+     Size, spacing, line breaks, place and angle of every name are fitted to the chart by the script. */
+  .rlabel > span {
+    transform: translate(-50%, -50%) rotate(var(--rot));
+    font-size: clamp(0.62rem, 0.95cqi, 0.86rem);
+    font-weight: 500;
+    line-height: 1.45;
+    white-space: pre;
+    text-align: center;
+    letter-spacing: 0.55em;
+    padding-left: 0.55em;
+    color: rgb(222 228 240 / 0.78);
+    text-shadow:
+      0 0 10px #05070c,
+      0 0 3px #05070c;
+  }
+  .rlabel.is-hover > span {
+    color: var(--gold-hi);
+  }
+  .tlabel > span {
+    transform: translate(-50%, 0.9rem);
+    font-size: clamp(0.56rem, 0.72cqi, 0.7rem);
+    font-weight: 500;
+    letter-spacing: 0.24em;
+    padding-left: 0.24em;
+    color: rgb(240 210 160 / 0.85);
+    text-shadow: 0 0 6px #05070c;
+  }
+  .tlabel--capital > span {
+    transform: translate(-50%, 1.25rem);
+    font-size: clamp(0.66rem, 0.85cqi, 0.82rem);
+    letter-spacing: 0.32em;
+    padding-left: 0.32em;
+    color: var(--gold-hi);
+  }
+  .tlabel--lake > span {
+    transform: translate(-50%, 1.6rem);
+    color: rgb(214 222 236 / 0.75);
+  }
+  .flabel > span {
+    transform: translate(-50%, -50%) rotate(var(--rot));
+    font-size: clamp(0.56rem, 0.72cqi, 0.72rem);
+    letter-spacing: 0.3em;
+    padding-left: 0.3em;
+    color: rgb(150 178 214 / 0.8);
+    text-shadow: 0 0 6px #05070c;
+  }
+  .flabel--sea > span {
+    font-size: clamp(0.62rem, 0.9cqi, 0.84rem);
+    letter-spacing: 0.7em;
+    padding-left: 0.7em;
+    color: rgb(150 178 214 / 0.55);
+  }
+  .kmap .kmap__overlay {
+    opacity: 0;
+    transition: opacity 1.4s var(--ease-out);
+  }
+  .kmap.is-drawn .kmap__overlay {
+    opacity: 1;
+  }
+  .is-zoomed .rlabel > span,
+  .is-zoomed .tlabel > span,
+  .is-zoomed .flabel > span {
+    opacity: 0;
+    transition-duration: 0.4s;
+  }
+
+  /* ---------- places and their cartouches ---------- */
+  .kpl {
+    --gap: 24px;
+    visibility: hidden;
+    z-index: 1;
+  }
+  .kpl.is-shown {
+    visibility: visible;
+  }
+  .kpl.is-on {
+    z-index: 3;
+  }
+  /* a place's number: a small faceted badge, the gold edge a layer under the body.
+     The same badge marks the place on the chart and stands before it in the banner's list. */
+  .pnum {
+    --s: 22px;
+    --k: 6px;
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--s);
+    height: var(--s);
+    isolation: isolate;
+    font-size: 0.68rem;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--gold-hi);
+    transition: color var(--dur-2);
+  }
+  .pnum::before,
+  .pnum::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+  }
+  .pnum::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, #f6dfa8, #8c6f3e 50%, #e9c98a);
+  }
+  .pnum::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgb(246 223 168 / 0.12), transparent 60%),
+      linear-gradient(180deg, #161b2a, #090b13);
+    transition: background 0.4s;
+  }
+  .pnum > span {
+    padding-top: 1px;
+  }
+
+  .kpl__mark {
+    position: absolute;
+    left: -15px;
+    top: -15px;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.4);
+    transition:
+      opacity 0.5s var(--ease-out),
+      transform 0.6s var(--ease-out);
+  }
+  .kpl__mark .pnum {
+    filter: drop-shadow(0 1px 4px rgb(5 7 12 / 0.85));
+  }
+  .kpl.is-on .kpl__mark .pnum {
+    color: #1b1608;
+    filter: drop-shadow(0 0 10px rgb(244 226 180 / 0.6));
+  }
+  .kpl.is-on .kpl__mark .pnum::after {
+    background: linear-gradient(180deg, #f8e8bf, #d9b675);
+  }
+  .kpl__lead {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(var(--gap) + 2px);
+    height: 1px;
+    transform-origin: 0 50%;
+    transform: rotate(var(--a)) scaleX(0);
+    background: linear-gradient(90deg, transparent 12px, var(--gold-line) 13px, var(--gold));
+    transition: transform 0.5s var(--ease-out);
+  }
+  .kpl--ne .kpl__lead,
+  .kpl--nw .kpl__lead,
+  .kpl--se .kpl__lead,
+  .kpl--sw .kpl__lead {
+    width: calc(var(--gap) * 1.15);
+  }
+
+  .kpl__card {
+    --k: 10px;
+    position: absolute;
+    width: clamp(13.5rem, 17cqi, 16.5rem);
+    padding: 0.85rem 1rem 0.9rem;
+    isolation: isolate;
+    pointer-events: auto;
+    opacity: 0;
+    transition:
+      opacity 0.6s var(--ease-out),
+      transform 0.7s var(--ease-out);
+  }
+  /* the gold edge is a layer under the body, both cut at the corners */
+  .kpl__card::before,
+  .kpl__card::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+  }
+  .kpl__card::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.55), rgb(134 104 58 / 0.25) 45%, rgb(244 226 180 / 0.4));
+    transition: background 0.4s;
+  }
+  .kpl__card::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(120% 70% at 0% 0%, rgb(240 196 120 / 0.07), transparent 60%),
+      linear-gradient(170deg, rgb(20 24 36 / 0.94), rgb(8 10 16 / 0.94));
+  }
+  .kpl.is-on .kpl__card::before {
+    background: linear-gradient(160deg, #f8e8bf, #d9b675 48%, #86683a);
+  }
+  .kpl.is-shown .kpl__mark {
+    opacity: 1;
+    transform: none;
+    transition-delay: var(--delay, 0s);
+  }
+  .kpl.is-shown .kpl__lead {
+    transform: rotate(var(--a)) scaleX(1);
+    transition-delay: calc(var(--delay, 0s) + 0.15s);
+  }
+  .kpl.is-shown .kpl__card {
+    opacity: 1;
+    transition-delay: calc(var(--delay, 0s) + 0.25s);
+  }
+  .kpl--e .kpl__card {
+    left: var(--gap);
+    top: 0;
+    transform: translate(6px, -50%);
+  }
+  .kpl--w .kpl__card {
+    right: var(--gap);
+    top: 0;
+    transform: translate(-6px, -50%);
+  }
+  .kpl--n .kpl__card {
+    left: 0;
+    bottom: var(--gap);
+    transform: translate(-50%, -6px);
+  }
+  .kpl--s .kpl__card {
+    left: 0;
+    top: var(--gap);
+    transform: translate(-50%, 6px);
+  }
+  .kpl--ne .kpl__card {
+    left: calc(var(--gap) * 0.8);
+    bottom: calc(var(--gap) * 0.8);
+  }
+  .kpl--nw .kpl__card {
+    right: calc(var(--gap) * 0.8);
+    bottom: calc(var(--gap) * 0.8);
+  }
+  .kpl--se .kpl__card {
+    left: calc(var(--gap) * 0.8);
+    top: calc(var(--gap) * 0.8);
+  }
+  .kpl--sw .kpl__card {
+    right: calc(var(--gap) * 0.8);
+    top: calc(var(--gap) * 0.8);
+  }
+  .kpl.is-shown.kpl--e .kpl__card,
+  .kpl.is-shown.kpl--w .kpl__card {
+    transform: translate(0, -50%);
+  }
+  .kpl.is-shown.kpl--n .kpl__card,
+  .kpl.is-shown.kpl--s .kpl__card {
+    transform: translate(-50%, 0);
+  }
+  .kpl__name {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.35rem;
+    text-align: left;
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold-hi);
+    transition: color var(--dur-2);
+  }
+  .kpl__name:hover {
+    color: #fff3d4;
+  }
+  .kpl__name:focus-visible {
+    outline: 1px solid var(--gold-hi);
+    outline-offset: 4px;
+  }
+  .kpl__note {
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .kpl__books {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.55rem;
+    margin-top: 0.55rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--gold-faint);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+  }
+  .kpl__dot {
+    width: 4px;
+    height: 4px;
+    background: var(--gold-lo);
+    transform: rotate(45deg);
+  }
+
+  /* ---------- the margin of the chart: title, regions, banners ---------- */
+  .kmap__side {
+    grid-area: 1 / 1;
+    position: relative;
+    z-index: 4;
+    width: var(--side-w);
+    margin-left: var(--side-x);
+    padding-top: clamp(3.5rem, 9%, 6rem);
+    pointer-events: none;
+  }
+  .kmap__head,
+  .kmap__legend {
+    pointer-events: auto;
+    transition:
+      opacity 0.6s var(--ease-out),
+      transform 0.7s var(--ease-out),
+      visibility 0s linear 0s;
+  }
+  .is-zoomed .kmap__head,
+  .is-zoomed .kmap__legend {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition:
+      opacity 0.35s,
+      transform 0.5s,
+      visibility 0s linear 0.35s;
+  }
+  .kmap__title {
+    font-size: clamp(2.1rem, 1.3rem + 2.1vw, 3.5rem);
+    line-height: 0.98;
+  }
+  .kmap__lead {
+    margin-top: 0.9rem;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .kmap__legend {
+    margin-top: clamp(1.25rem, 3vh, 2.25rem);
+    display: grid;
+  }
+  .leg {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr;
+    align-items: center;
+    gap: 0.9rem;
+    width: 100%;
+    padding: 0.55rem 0.25rem;
+    text-align: left;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .kmap__legend li:last-child .leg {
+    border-bottom: 1px solid var(--gold-faint);
+  }
+  .leg :global(.leg__arms) {
+    width: 2.5rem;
+    transition: transform 0.6s var(--ease-out);
+  }
+  .leg__text {
+    display: grid;
+    gap: 0.15rem;
+  }
+  .leg__name {
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-1);
+    transition: color var(--dur-2);
+  }
+  .leg__line {
+    font-size: 0.8rem;
+    line-height: 1.35;
+    color: var(--ink-3);
+    transition: color var(--dur-2);
+  }
+  .leg:hover .leg__name,
+  .leg.is-hover .leg__name,
+  .leg:focus-visible .leg__name {
+    color: var(--gold-hi);
+  }
+  .leg:hover .leg__line,
+  .leg.is-hover .leg__line,
+  .leg:focus-visible .leg__line {
+    color: var(--ink-2);
+  }
+  .leg:hover :global(.leg__arms),
+  .leg.is-hover :global(.leg__arms),
+  .leg:focus-visible :global(.leg__arms) {
+    transform: translateY(-2px) scale(1.06);
+  }
+  .leg:focus-visible {
+    outline: 1px solid var(--gold-hi);
+    outline-offset: 2px;
+  }
+
+  /* the banner: hangs from a gilt rod at the top edge of the chart and unrolls */
+  .kmap__banners {
+    position: absolute;
+    top: clamp(3rem, 8%, 4.75rem);
+    left: 0;
+    right: 0;
+  }
+  .ban {
+    --u: 0;
+    --cloth:
+      linear-gradient(90deg, rgb(0 0 0 / 0.34), transparent 16%, rgb(255 255 255 / 0.05) 46%, transparent 62%, rgb(0 0 0 / 0.1) 78%, rgb(0 0 0 / 0.34)),
+      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px),
+      radial-gradient(130% 50% at 50% 0%, color-mix(in srgb, var(--tint) 22%, transparent), transparent 70%),
+      linear-gradient(180deg, var(--c1), var(--c2));
+    pointer-events: auto;
+  }
+  .ban[hidden] {
+    display: none;
+  }
+  .ban__hang {
+    position: relative;
+    transform-origin: 50% 0;
+  }
+  .ban__rod {
+    position: relative;
+    z-index: 2;
+    display: block;
+    height: 8px;
+    margin-inline: -16px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #fbeec8 0%, #d9b675 40%, #6e5428 100%);
+    box-shadow: 0 3px 8px rgb(0 0 0 / 0.5);
+  }
+  .ban__rod::before,
+  .ban__rod::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    background: linear-gradient(135deg, #fbeec8, #a8823f 60%, #5e4520);
+    transform: translateY(-50%) rotate(45deg);
+  }
+  .ban__rod::before {
+    left: -8px;
+  }
+  .ban__rod::after {
+    right: -8px;
+  }
+  .ban__clip {
+    margin-top: -3px;
+    clip-path: inset(-40px -110px calc(100% - var(--u) * 100% - max(0px, (var(--u) - 0.9) * 1300px)) -110px);
+  }
+  .ban__cloth {
+    --notch: 2.6rem;
+    position: relative;
+    isolation: isolate;
+    padding: 1.9rem 1.6rem calc(var(--notch) + 1.5rem);
+    filter: drop-shadow(0 22px 44px rgb(0 0 0 / 0.5));
+  }
+  .ban__edge,
+  .ban__body,
+  .ban__trim {
+    position: absolute;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--n)), 0 100%);
+  }
+  .ban__edge {
+    --n: var(--notch);
+    inset: 0;
+    z-index: -4;
+    background: linear-gradient(180deg, #f3dfa8, #a8823f 40%, #e2c486 80%, #86683a);
+  }
+  .ban__body {
+    --n: calc(var(--notch) - 0.5px);
+    inset: 0 1.5px 1.5px;
+    z-index: -3;
+    background: var(--cloth);
+  }
+  /* an inner hairline of gold thread that follows the swallowtail: a ring cut out with evenodd */
+  .ban__trim {
+    --n: calc(var(--notch) - 1px);
+    inset: 9px 10px 11px;
+    z-index: -2;
+    background: rgb(217 182 117 / 0.36);
+    clip-path: polygon(
+      evenodd,
+      0 0,
+      100% 0,
+      100% 100%,
+      50% calc(100% - var(--n)),
+      0 100%,
+      0 0,
+      1px 1px,
+      1px calc(100% - 2.4px),
+      50% calc(100% - var(--n) - 1.2px),
+      calc(100% - 1px) calc(100% - 2.4px),
+      calc(100% - 1px) 1px,
+      1px 1px
+    );
+  }
+  .ban__content {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.7rem;
+    text-align: center;
+  }
+  .ban__content :global(.ban__arms) {
+    width: clamp(4.9rem, 6.6vw, 6rem);
+  }
+  .ban__name {
+    font-size: clamp(1.9rem, 1.4rem + 1vw, 2.5rem);
+    line-height: 1;
+    color: var(--ink-1);
+    outline: none;
+  }
+  .ban__line {
+    max-width: 17rem;
+    font-size: 0.92rem;
+    line-height: 1.4;
+    color: var(--silver);
+  }
+  .ban__rule {
+    position: relative;
+    width: 70%;
+    height: 9px;
+  }
+  .ban__rule::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 4px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold-line), transparent);
+  }
+  .ban__rule::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 7px;
+    height: 7px;
+    margin-left: -3.5px;
+    border: 1px solid var(--gold);
+    background: var(--c2);
+    transform: translateY(1px) rotate(45deg);
+  }
+  .ban__text {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+    text-align: left;
+  }
+  .ban__places {
+    display: none;
+  }
+  .ban__roller {
+    position: absolute;
+    left: -10px;
+    right: -10px;
+    top: calc(var(--u) * (100% - 14px));
+    height: 14px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 70%, #fff 12%), var(--c2) 55%, #000);
+    box-shadow:
+      inset 10px 0 0 -6px #d9b675,
+      inset -10px 0 0 -6px #d9b675,
+      0 6px 12px rgb(0 0 0 / 0.5);
+    opacity: calc((1 - var(--u)) * 7);
+    pointer-events: none;
+  }
+  .ban__nav {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+    opacity: calc((var(--u) - 0.75) * 4);
+  }
+  /* faceted button: the gold edge is a layer under the body */
+  .kbtn {
+    --k: 9px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: 44px;
+    padding: 0 1.4rem;
+    isolation: isolate;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold-hi);
+    white-space: nowrap;
+  }
+  .kbtn__edge,
+  .kbtn__body {
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+  }
+  .kbtn__edge {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(180deg, #f6dfa8 0%, #8c6f3e 50%, #e9c98a 100%);
+    opacity: 0.75;
+    transition: opacity 0.5s var(--ease-out);
+  }
+  .kbtn__body {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgb(246 223 168 / 0.08), transparent 60%),
+      linear-gradient(180deg, #151a29, #090b13);
+    transition: background 0.5s var(--ease-out);
+  }
+  .kbtn--arrow {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .kbtn__arrow {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.4s var(--ease-out);
+  }
+  .kbtn--arrow[data-step='prev']:hover .kbtn__arrow {
+    transform: translateX(-2px);
+  }
+  .kbtn--arrow[data-step='next']:hover .kbtn__arrow {
+    transform: translateX(2px);
+  }
+  .kbtn:hover .kbtn__edge,
+  .kbtn:focus-visible .kbtn__edge {
+    opacity: 1;
+  }
+  .kbtn:hover .kbtn__body,
+  .kbtn:focus-visible .kbtn__body {
+    background:
+      radial-gradient(120% 90% at 50% 100%, rgb(246 223 168 / 0.2), transparent 70%),
+      linear-gradient(180deg, #1b2134, #0b0e18);
+  }
+  .kbtn:focus-visible {
+    outline: none;
+  }
+  .kbtn:focus-visible .kbtn__edge {
+    opacity: 1;
+    background: #fbeec8;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kpl__mark,
+    .kpl__lead,
+    .kpl__card,
+    .kmap__overlay,
+    .kmap__head,
+    .kmap__legend {
+      transition: none !important;
+    }
+  }
+
+  /* ---------- small screens: the chart on top, the regions and the banner below ---------- */
+  @media (max-width: 899px) {
+    .kmap__frame {
+      display: flex;
+      flex-direction: column;
+    }
+    .kmap__side {
+      display: contents;
+    }
+    .kmap__head {
+      order: 0;
+      padding-inline: var(--gutter);
+      margin-bottom: 1rem;
+    }
+    .kmap__stage {
+      order: 1;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      max-height: 78svh;
+    }
+    .kmap__legend {
+      order: 2;
+      margin: 1rem var(--gutter) 0;
+    }
+    .kmap__banners {
+      order: 3;
+      position: relative;
+      margin-inline: var(--gutter);
+    }
+    .is-zoomed .kmap__legend {
+      display: none;
+    }
+    .ban__rod {
+      margin-inline: -8px;
+    }
+    .ban__places {
+      display: grid;
+      gap: 0.9rem;
+      width: 100%;
+      margin-top: 0.4rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--gold-faint);
+      text-align: left;
+    }
+    /* the number in its own column, every text on one left edge */
+    .ban__places li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      column-gap: 0.85rem;
+    }
+    .ban__pnum {
+      margin-top: -0.2rem;
+    }
+    .ban__places li:global(.is-on) .ban__pnum {
+      color: #1b1608;
+    }
+    .ban__places li:global(.is-on) .ban__pnum::after {
+      background: linear-gradient(180deg, #f8e8bf, #d9b675);
+    }
+    .ban__ptext {
+      display: grid;
+      gap: 0.2rem;
+    }
+    .ban__content :global(.ban__arms) {
+      width: 6.5rem;
+    }
+    .ban__pname {
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold-hi);
+    }
+    .ban__pnote {
+      font-size: 0.86rem;
+      line-height: 1.45;
+      color: var(--ink-2);
+    }
+    .ban__pbooks {
+      font-size: 0.72rem;
+      color: var(--ink-3);
+    }
+    .ban__nav {
+      margin-bottom: 0.5rem;
+    }
+    /* on the chart itself only the numbered marks: the names and notes are in the banner's list below */
+    .kpl__card,
+    .kpl__lead {
+      display: none;
+    }
+    .pnum {
+      --s: 21px;
+    }
+    .tlabel,
+    .flabel {
+      display: none;
+    }
+    .rlabel > span {
+      font-size: 0.52rem;
+      letter-spacing: 0.32em;
+      padding-left: 0.32em;
+    }
+  }
+</style>
+
+<script>
+  import { initKingdomMap } from '~/scripts/world/twain-map';
+  document.querySelectorAll<HTMLElement>('[data-kmap]').forEach((root) => initKingdomMap(root));
+</script>

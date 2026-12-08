@@ -1,0 +1,1130 @@
+---
+/**
+ * The archipelago (scripts/world/altessa-map.ts): six islands at different heights over a sea of clouds,
+ * across the whole width of the page under a centred heading. The islands sway, the clouds drift under
+ * them, the winds run between them with small ships on them. Choosing an island flies the camera to it; a
+ * pennant unfurls from a mast on its highest roof, and its places get cartouches in the open sky on either
+ * side, tied to marks on the island. On phones the chart can be dragged sideways, and the pennant with the
+ * places hangs under it.
+ * Islands are the author's paintings (assets/altessa/islands/{id}.webp, 1536×1024 with alpha) when they exist,
+ * otherwise placeholders drawn at build time (island-art.ts). The script sets each picture's src as the chart
+ * comes near (data-src), so the first load of the page does not carry them.
+ */
+import { getImage } from 'astro:assets';
+import { cycleByWorld } from '~/data/books';
+import type { ArchipelagoContent } from '~/i18n/altessa/archipelago.en';
+import { ISLAND_ORDER } from './archipelago-layout';
+import { islandArt } from './island-art';
+
+type Props = ArchipelagoContent;
+const { title, edge, hearsay, booksLabel, placesLabel, islandsLabel, back, prev, next, islands } = Astro.props;
+const books = cycleByWorld.altessa.books;
+const bookTitles = (ns: number[]) => ns.map((n) => books[n - 1]?.title).filter(Boolean) as string[];
+const ROMAN = ['I', 'II', 'III'];
+
+const files = import.meta.glob<ImageMetadata>('../../../assets/altessa/islands/*.{png,webp}', { eager: true, import: 'default' });
+const fileFor = (id: string) => Object.entries(files).find(([k]) => k.split('/').pop()!.replace(/\.\w+$/, '') === id)?.[1];
+
+const CLOTH: Record<string, [string, string]> = {
+  valcera: ['#6a3020', '#381a11'],
+  'porto-lume': ['#1f4566', '#10263d'],
+  serreval: ['#414a5a', '#20252f'],
+  teeth: ['#2b2b30', '#131316'],
+  tessaly: ['#6a5126', '#35280f'],
+  aldaya: ['#3a4757', '#1b232e'],
+};
+
+const ordered = ISLAND_ORDER.map((id) => islands.find((i) => i.id === id)!).filter(Boolean);
+const isles = await Promise.all(
+  ordered.map(async (isle) => {
+    const file = fileFor(isle.id);
+    if (file) {
+      const img = await getImage({ src: file, width: Math.min(1536, file.width), format: 'webp', quality: 90 });
+      return { isle, src: img.src, box: null as null | number[], top: null as null | number[], painted: true };
+    }
+    const art = islandArt(isle.id);
+    return { isle, src: art.uri, box: art.box, top: art.top, painted: false };
+  }),
+);
+// each place is numbered within its island: the number on the chart's mark matches the one in the list and on the cartouche
+const allPlaces = ordered.flatMap((i) => i.places.map((p, n) => ({ ...p, n: n + 1, of: i.id, hearsay: i.id === 'aldaya' })));
+const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
+---
+
+<section class="arch" data-arch aria-labelledby="arch-title">
+  <header class="arch__head wrap">
+    <h2 id="arch-title" class="display d2" data-reveal>{title}</h2>
+  </header>
+
+  <div class="arch__frame">
+    <div class="arch__stage" data-arch-stage>
+      <canvas class="arch__canvas" data-arch-canvas aria-hidden="true"></canvas>
+
+      <div class="arch__isles" role="group" aria-label={islandsLabel}>
+        {
+          isles.map(({ isle, src, box, top, painted }) => (
+            <div class:list={['isl', `isl--${isle.id}`, { 'isl--painted': painted }]} data-isle={isle.id} data-box={box?.map((v) => v.toFixed(4)).join(',')} data-top={top?.map((v) => v.toFixed(4)).join(',')}>
+              <img data-src={src} alt="" width="1536" height="1024" draggable="false" decoding="async" />
+              {isle.id === 'aldaya' && <span class="isl__fog" aria-hidden="true" />}
+              <button
+                type="button"
+                class="isl__hit"
+                aria-label={`${isle.name}. ${isle.kind}`}
+                aria-expanded="false"
+                aria-controls={`arch-pen-${isle.id}`}
+                style={box ? `left:${pct(box[0])};top:${pct(box[1])};width:${pct(box[2] - box[0])};height:${pct(box[3] - box[1])}` : undefined}
+              />
+            </div>
+          ))
+        }
+      </div>
+
+      <div class="arch__names" aria-hidden="true">
+        {
+          ordered.map((isle) => (
+            <span class:list={['alab', { 'alab--fog': isle.id === 'aldaya' }]} data-label={isle.id}>
+              <span class="alab__name">{isle.name}</span>
+              <span class="alab__kind">{isle.kind}</span>
+            </span>
+          ))
+        }
+        <span class="alab alab--edge" data-edge><span>{edge}</span></span>
+      </div>
+
+      <svg class="arch__leads" aria-hidden="true">
+        {allPlaces.map((p) => <path data-lead={p.id} class:list={{ 'lead--hearsay': p.hearsay }} pathLength="100" />)}
+      </svg>
+
+      <div class="arch__marks" aria-hidden="true">
+        {
+          allPlaces.map((p) => (
+            <span class:list={['mk', { 'mk--hearsay': p.hearsay }]} data-mark={p.id} data-of={p.of}>
+              <span class="mk__n">{p.n}</span>
+            </span>
+          ))
+        }
+      </div>
+
+      <span class="arch__mast" data-mast aria-hidden="true"><span></span></span>
+      <span class="arch__flag" data-flag aria-hidden="true"><span></span></span>
+
+      <div class="arch__carts" aria-hidden="true">
+        {
+          allPlaces.map((p) => (
+            <div class:list={['cart', { 'cart--hearsay': p.hearsay }]} data-cart={p.id}>
+              <span class="cart__edge" />
+              <span class="cart__body" />
+              <span class="pnum">{p.n}</span>
+              <p class="cart__name">{p.name}</p>
+              <p class="cart__note">{p.note}</p>
+              <p class="cart__books">
+                {p.hearsay && (
+                  <>
+                    <span class="cart__hearsay">{hearsay}</span>
+                    <span class="cart__dot" />
+                  </>
+                )}
+                <span>{booksLabel}</span>
+                {p.books.map((n) => (
+                  <span class="cart__bk" title={books[n - 1]?.title}>
+                    {ROMAN[n - 1]}
+                  </span>
+                ))}
+              </p>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+
+    <!-- phones: the chart is wider than the screen; a thin gold track shows where in it you are -->
+    <span class="arch__scroll" data-scroll aria-hidden="true"><span class="arch__thumb" data-thumb></span></span>
+
+    <ul class="arch__chips" aria-label={islandsLabel}>
+      {
+        ordered.map((isle) => (
+          <li>
+            <button type="button" data-chip={isle.id} aria-pressed="false" aria-controls={`arch-pen-${isle.id}`}>
+              {isle.name}
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="arch__panel">
+      {
+        ordered.map((isle) => (
+          <article class="pen" id={`arch-pen-${isle.id}`} data-pen={isle.id} data-c1={CLOTH[isle.id][0]} data-c2={CLOTH[isle.id][1]} aria-labelledby={`arch-pen-${isle.id}-h`} style={`--c1:${CLOTH[isle.id][0]};--c2:${CLOTH[isle.id][1]}`}>
+            <div class="pen__clip">
+              <div class="pen__cloth">
+                <span class="pen__edge" aria-hidden="true" />
+                <span class="pen__body" aria-hidden="true" />
+                <span class="pen__folds" aria-hidden="true" />
+                <div class="pen__content">
+                  <h3 id={`arch-pen-${isle.id}-h`} class="pen__name display" tabindex="-1" data-pen-title>
+                    {isle.name}
+                  </h3>
+                  <p class="pen__line">{isle.line}</p>
+                  <ul class="pen__places" aria-label={placesLabel}>
+                    {isle.places.map((p, n) => (
+                      <li data-item={p.id} class:list={{ 'is-hearsay': isle.id === 'aldaya' }}>
+                        <span class="pnum" aria-hidden="true">
+                          {n + 1}
+                        </span>
+                        <span class="pen__pname">{p.name}</span>
+                        <span class="pen__pnote">{p.note}</span>
+                        <span class="pen__pbooks">
+                          <span aria-hidden="true">{[...(isle.id === 'aldaya' ? [hearsay] : []), `${booksLabel} ${p.books.map((n) => ROMAN[n - 1]).join(' · ')}`].join(' · ')}</span>
+                          <span class="sr-only">{[...(isle.id === 'aldaya' ? [hearsay] : []), ...bookTitles(p.books)].join(', ')}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </article>
+        ))
+      }
+      <nav class="arch__nav" data-nav aria-label={islandsLabel}>
+        <button type="button" class="kbtn kbtn--arrow" data-step="prev" aria-label={prev}>
+          <span class="kbtn__edge" aria-hidden="true"></span>
+          <span class="kbtn__body" aria-hidden="true"></span>
+          <svg class="kbtn__arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"></path></svg>
+        </button>
+        <button type="button" class="kbtn" data-back>
+          <span class="kbtn__edge" aria-hidden="true"></span>
+          <span class="kbtn__body" aria-hidden="true"></span>
+          <span class="kbtn__text">{back}</span>
+        </button>
+        <button type="button" class="kbtn kbtn--arrow" data-step="next" aria-label={next}>
+          <span class="kbtn__edge" aria-hidden="true"></span>
+          <span class="kbtn__body" aria-hidden="true"></span>
+          <svg class="kbtn__arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"></path></svg>
+        </button>
+      </nav>
+    </div>
+
+  </div>
+</section>
+
+<style>
+  .arch {
+    --u: 0;
+    --c1: #2b2b30;
+    --c2: #131316;
+    position: relative;
+    padding-block: var(--section-y) calc(var(--section-y) * 0.5);
+  }
+  /* the title alone, centred over the chart */
+  .arch__head {
+    text-align: center;
+    margin-bottom: clamp(0.25rem, 1vw, 1rem);
+  }
+  @media (min-width: 600px) {
+    .arch__head > h2 {
+      white-space: nowrap;
+    }
+  }
+  .arch__frame {
+    position: relative;
+  }
+
+  /* ---------- the sky ---------- */
+  .arch__stage {
+    position: relative;
+    height: clamp(560px, 56vw, 92svh);
+    overflow: hidden;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .arch__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* no frame: the sky and the clouds fade long and soft into the page on every side (eased stops, no seam) */
+    --fade-x: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.06) 2.5%, rgb(0 0 0 / 0.3) 6%, rgb(0 0 0 / 0.7) 10.5%, #000 15%, #000 85%, rgb(0 0 0 / 0.7) 89.5%, rgb(0 0 0 / 0.3) 94%, rgb(0 0 0 / 0.06) 97.5%, transparent);
+    --fade-y: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.3) 5%, rgb(0 0 0 / 0.75) 10%, #000 15%, #000 62%, rgb(0 0 0 / 0.82) 70%, rgb(0 0 0 / 0.5) 80%, rgb(0 0 0 / 0.2) 89%, rgb(0 0 0 / 0.05) 95%, transparent);
+    -webkit-mask-image: var(--fade-x), var(--fade-y);
+    -webkit-mask-composite: source-in;
+    mask-image: var(--fade-x), var(--fade-y);
+    mask-composite: intersect;
+  }
+  .arch__isles,
+  .arch__names,
+  .arch__marks,
+  .arch__carts {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* islands: placed, sized and swayed by the script */
+  .isl {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    opacity: 0;
+    transform-origin: 50% 50%;
+  }
+  .isl img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    filter: drop-shadow(0 18px 26px rgb(4 10 23 / 0.35));
+    transition: filter 0.6s var(--ease-out);
+  }
+  .isl.is-hover img {
+    filter: drop-shadow(0 18px 26px rgb(4 10 23 / 0.35)) drop-shadow(0 0 18px rgb(246 229 184 / 0.28)) brightness(1.06);
+  }
+  .isl__hit {
+    position: absolute;
+    left: 10%;
+    top: 10%;
+    width: 80%;
+    height: 80%;
+    pointer-events: auto;
+    cursor: pointer;
+    border-radius: 40% 40% 50% 50% / 30% 30% 70% 70%;
+  }
+  .is-zoomed .isl__hit {
+    cursor: default;
+  }
+  .is-zoomed .isl:not(.is-current) .isl__hit {
+    cursor: pointer;
+  }
+  .isl__hit:focus-visible {
+    outline: 1px dashed var(--gold-hi);
+    outline-offset: 6px;
+  }
+  .isl--aldaya img {
+    filter: none;
+  }
+  /* fog drifting through Aldaya's outline */
+  .isl__fog {
+    position: absolute;
+    inset: 8% -6% 4%;
+    pointer-events: none;
+    background:
+      radial-gradient(40% 22% at 30% 40%, rgb(232 238 246 / 0.22), transparent 70%),
+      radial-gradient(36% 18% at 70% 62%, rgb(232 238 246 / 0.18), transparent 70%),
+      radial-gradient(50% 20% at 50% 82%, rgb(232 238 246 / 0.14), transparent 70%);
+    filter: blur(6px);
+    animation: arch-fog 18s ease-in-out infinite alternate;
+  }
+  @keyframes arch-fog {
+    to {
+      transform: translateX(-7%) translateY(2%);
+    }
+  }
+
+  /* names on the chart */
+  .alab {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    gap: 0.2rem;
+    justify-items: center;
+    text-align: center;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: auto;
+    cursor: pointer;
+    text-shadow:
+      0 0 10px rgb(4 10 23 / 0.9),
+      0 0 3px rgb(4 10 23 / 0.9);
+  }
+  .is-zoomed .alab {
+    pointer-events: none;
+  }
+  .alab[hidden] {
+    display: none;
+  }
+  .alab[data-dir='e'],
+  .alab[data-dir='ne'],
+  .alab[data-dir='se'] {
+    justify-items: start;
+    text-align: left;
+  }
+  .alab[data-dir='w'],
+  .alab[data-dir='nw'],
+  .alab[data-dir='sw'] {
+    justify-items: end;
+    text-align: right;
+  }
+  .alab__name {
+    font-size: clamp(0.72rem, 0.62rem + 0.25vw, 0.86rem);
+    font-weight: 500;
+    letter-spacing: 0.34em;
+    margin-right: -0.34em;
+    text-transform: uppercase;
+    color: var(--ink-1);
+    transition: color var(--dur-2);
+  }
+  .alab__kind {
+    font-size: 0.74rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+  }
+  .alab.is-hover .alab__name {
+    color: var(--gold-hi);
+  }
+  .alab--fog .alab__name {
+    color: rgb(226 234 244 / 0.75);
+  }
+  .alab--edge {
+    writing-mode: vertical-rl;
+    font-size: 0.62rem;
+    font-weight: 500;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: rgb(220 189 126 / 0.7);
+    pointer-events: none;
+    cursor: default;
+  }
+  .alab--edge > span {
+    display: block;
+    transform: rotate(180deg);
+  }
+
+  /* ---------- the focus: mast, flag, marks, leads and cartouches ---------- */
+  .arch__mast {
+    position: absolute;
+    left: -1.5px;
+    top: 0;
+    width: 3px;
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* the mast rises from the roof as the pennant unrolls */
+  .arch__mast > span {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 100%;
+    scale: 1 var(--u);
+    background: linear-gradient(90deg, #6e5428, #fbeec8 45%, #a8823f);
+  }
+  .arch__mast > span::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -7px;
+    width: 9px;
+    height: 9px;
+    margin-left: -4.5px;
+    background: var(--gilt);
+    transform: rotate(45deg);
+  }
+  .is-focused .arch__mast {
+    opacity: 1;
+  }
+  /* a small pennant on the mast on phones, where the big one hangs under the chart */
+  .arch__flag {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: none;
+    pointer-events: none;
+  }
+  .arch__flag > span {
+    display: block;
+    width: 54px;
+    height: 24px;
+    margin-left: 1px;
+    background: linear-gradient(180deg, var(--c1), var(--c2));
+    clip-path: polygon(0 0, 100% 0, 78% 50%, 100% 100%, 0 100%);
+    transform-origin: 0 50%;
+    scale: var(--u) 1;
+    animation: arch-wave 3.2s ease-in-out infinite alternate;
+  }
+  .is-mobile.is-focused .arch__flag {
+    display: block;
+  }
+
+  /* a place's mark: a small faceted badge with its number, the gold edge a layer under the body */
+  .mk {
+    --k: 6px;
+    position: absolute;
+    left: -11px;
+    top: -11px;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    isolation: isolate;
+    opacity: 0;
+    scale: 0.4;
+    pointer-events: none;
+    cursor: pointer;
+    filter: drop-shadow(0 0 4px rgb(4 10 23 / 0.75));
+    transition:
+      opacity 0.5s var(--ease-out),
+      scale 0.6s var(--ease-out),
+      filter 0.4s;
+  }
+  .mk::before,
+  .mk::after,
+  .pnum::before,
+  .pnum::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    transition: background 0.4s;
+  }
+  .mk::before,
+  .pnum::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, #f6dfa8, #8c6f3e 50%, #e9c98a);
+  }
+  .mk::after,
+  .pnum::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background: linear-gradient(180deg, #132036, #070d18);
+  }
+  .mk__n,
+  .pnum {
+    font-size: 0.64rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--gold-hi);
+    transition: color 0.4s;
+  }
+  .mk--hearsay::before,
+  .is-hearsay > .pnum::before,
+  .cart--hearsay > .pnum::before {
+    background: linear-gradient(160deg, rgb(232 238 246 / 0.8), rgb(120 136 160 / 0.5) 50%, rgb(232 238 246 / 0.7));
+  }
+  .mk--hearsay .mk__n,
+  .is-hearsay > .pnum,
+  .cart--hearsay > .pnum {
+    color: rgb(232 238 246 / 0.85);
+  }
+  .mk.is-on {
+    opacity: 1;
+    scale: 1;
+    pointer-events: auto;
+    transition-delay: 0.35s;
+  }
+  .mk.is-lit {
+    filter: drop-shadow(0 0 8px rgb(246 229 184 / 0.75));
+  }
+  .mk.is-lit::after,
+  :global(.is-lit) > .pnum::after,
+  .cart.is-lit > .pnum::after {
+    background: linear-gradient(160deg, #faebc2, #dcbd7e 55%, #b8955a);
+  }
+  .mk.is-lit .mk__n,
+  :global(.is-lit) > .pnum,
+  .cart.is-lit > .pnum {
+    color: #1b1608;
+  }
+
+  /* the same number on the cartouche and in the list */
+  .pnum {
+    --k: 5px;
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    text-transform: none;
+  }
+
+  .arch__leads {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .arch__leads path {
+    fill: none;
+    stroke: var(--gold);
+    stroke-opacity: 0.55;
+    stroke-width: 1;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    opacity: 0;
+    transition:
+      stroke-dashoffset 0.8s var(--ease-out),
+      opacity 0.3s,
+      stroke-opacity 0.3s;
+  }
+  .arch__leads path.lead--hearsay {
+    stroke-dasharray: 2 4;
+    stroke-dashoffset: 0;
+  }
+  .arch__leads path.is-on {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    transition-delay: 0.45s;
+  }
+  .arch__leads path.is-lit {
+    stroke-opacity: 1;
+    stroke: var(--gold-hi);
+  }
+
+  .cart {
+    --k: 10px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.65rem;
+    align-items: start;
+    width: 15rem;
+    padding: 0.7rem 0.9rem 0.75rem 0.75rem;
+    isolation: isolate;
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 6px;
+    transition:
+      opacity 0.3s,
+      translate 0.3s,
+      visibility 0s linear 0.3s;
+  }
+  .cart.is-on {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+    pointer-events: auto;
+    transition:
+      opacity 0.7s var(--ease-out) 0.55s,
+      translate 0.8s var(--ease-out) 0.55s,
+      visibility 0s;
+  }
+  .cart__edge,
+  .cart__body {
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+  }
+  .cart__edge {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(246 229 184 / 0.6), rgb(138 108 58 / 0.3) 45%, rgb(246 229 184 / 0.45));
+    transition: background 0.4s;
+  }
+  .cart__body {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(120% 70% at 0% 0%, rgb(127 196 236 / 0.08), transparent 60%),
+      linear-gradient(170deg, rgb(16 28 46 / 0.94), rgb(6 12 24 / 0.95));
+  }
+  .cart.is-lit .cart__edge {
+    background: linear-gradient(160deg, #faebc2, #dcbd7e 48%, #8a6c3a);
+  }
+  .cart--hearsay .cart__edge {
+    background: linear-gradient(160deg, rgb(226 234 244 / 0.4), rgb(120 136 160 / 0.2) 45%, rgb(226 234 244 / 0.3));
+  }
+  .cart > .pnum {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin-top: -0.2rem;
+  }
+  .cart__name,
+  .cart__note,
+  .cart__books {
+    grid-column: 2;
+  }
+  .cart__name {
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold-hi);
+  }
+  .cart--hearsay .cart__name {
+    color: rgb(232 238 246 / 0.9);
+  }
+  .cart__note {
+    margin-top: 0.3rem;
+    font-size: 0.82rem;
+    line-height: 1.42;
+    color: var(--ink-2);
+  }
+  .cart__books {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.4rem;
+    margin-top: 0.45rem;
+    font-size: 0.62rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  /* the books as small lozenge marks: I, II, III */
+  .cart__bk {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.5rem;
+    height: 1.1rem;
+    padding-inline: 0.3rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    color: var(--gold-hi);
+    border: 1px solid var(--gold-faint);
+    clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+    background: rgb(220 189 126 / 0.08);
+  }
+  .cart__hearsay {
+    color: rgb(226 234 244 / 0.7);
+  }
+  .cart__dot {
+    width: 4px;
+    height: 4px;
+    background: var(--gold-lo);
+    transform: rotate(45deg);
+  }
+
+  /* ---------- the pennant ---------- */
+  .arch__panel {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .pen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: clamp(15.5rem, 21vw, 20rem);
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .pen.is-on {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  /* the cloth unrolls from the mast outward */
+  .pen__clip {
+    clip-path: inset(-40px calc((1 - var(--u)) * 100%) -40px 0);
+  }
+  .pen--left .pen__clip {
+    clip-path: inset(-40px 0 -40px calc((1 - var(--u)) * 100%));
+  }
+  .pen__cloth {
+    --notch: 2.4rem;
+    position: relative;
+    isolation: isolate;
+    padding: 0.95rem calc(var(--notch) + 1.2rem) 1.05rem 1.35rem;
+    transform-origin: 0 50%;
+    filter: drop-shadow(0 18px 30px rgb(2 6 16 / 0.5));
+    animation: arch-wave 4.5s ease-in-out infinite alternate;
+  }
+  .pen--left .pen__cloth {
+    padding: 0.95rem 1.35rem 1.05rem calc(var(--notch) + 1.2rem);
+    transform-origin: 100% 50%;
+  }
+  @keyframes arch-wave {
+    from {
+      transform: perspective(700px) rotateY(-3deg) skewY(0.4deg);
+    }
+    to {
+      transform: perspective(700px) rotateY(2deg) skewY(-0.5deg);
+    }
+  }
+  .pen__edge,
+  .pen__body,
+  .pen__folds {
+    position: absolute;
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--n)) 50%, 100% 100%, 0 100%);
+  }
+  .pen--left .pen__edge,
+  .pen--left .pen__body,
+  .pen--left .pen__folds {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, var(--n) 50%);
+  }
+  .pen__edge {
+    --n: var(--notch);
+    inset: 0;
+    z-index: -3;
+    background: linear-gradient(180deg, #f3dfa8, #a8823f 40%, #e2c486 80%, #86683a);
+  }
+  .pen__body {
+    --n: calc(var(--notch) - 0.6px);
+    inset: 1.5px 1.5px 1.5px 0;
+    z-index: -2;
+    background:
+      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.02) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 80% at 0% 0%, rgb(255 240 210 / 0.12), transparent 60%),
+      linear-gradient(180deg, var(--c1), var(--c2));
+  }
+  .pen--left .pen__body {
+    inset: 1.5px 0 1.5px 1.5px;
+  }
+  /* folds of cloth running down the pennant in the wind */
+  .pen__folds {
+    --n: calc(var(--notch) - 0.6px);
+    inset: 1.5px;
+    z-index: -1;
+    background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0, rgb(0 0 0 / 0.16) 70px, rgb(255 255 255 / 0.05) 150px);
+    background-size: 150px 100%;
+    animation: arch-folds 7s linear infinite;
+  }
+  @keyframes arch-folds {
+    to {
+      background-position: 150px 0;
+    }
+  }
+  .pen__content {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .pen__name {
+    font-size: clamp(1.7rem, 1.3rem + 0.9vw, 2.2rem);
+    line-height: 1;
+    color: var(--ink-1);
+    outline: none;
+  }
+  .pen__line {
+    font-size: 0.86rem;
+    line-height: 1.4;
+    color: var(--gold-hi);
+  }
+  /* on wide screens the places are written on the chart; the list stays for screen readers */
+  .pen__places {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .pen__places li {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .arch__nav {
+    position: absolute;
+    left: 50%;
+    bottom: clamp(14px, 3%, 26px);
+    display: flex;
+    gap: 0.6rem;
+    translate: -50% 8px;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.3s,
+      translate 0.3s,
+      visibility 0s linear 0.3s;
+  }
+  .arch__nav.is-on {
+    opacity: 1;
+    visibility: visible;
+    translate: -50% 0;
+    pointer-events: auto;
+    transition:
+      opacity 0.6s var(--ease-out) 0.6s,
+      translate 0.7s var(--ease-out) 0.6s,
+      visibility 0s;
+  }
+  /* faceted buttons: the gold edge is a layer under the body */
+  .kbtn {
+    --k: 9px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 1.4rem;
+    isolation: isolate;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold-hi);
+    white-space: nowrap;
+  }
+  .kbtn__edge,
+  .kbtn__body {
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+  }
+  .kbtn__edge {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(180deg, #f6dfa8 0%, #8c6f3e 50%, #e9c98a 100%);
+    opacity: 0.75;
+    transition: opacity 0.5s var(--ease-out);
+  }
+  .kbtn__body {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgb(246 223 168 / 0.08), transparent 60%),
+      linear-gradient(180deg, #132036, #070d18);
+    transition: background 0.5s var(--ease-out);
+  }
+  .kbtn--arrow {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .kbtn__arrow {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.4s var(--ease-out);
+  }
+  .kbtn--arrow[data-step='prev']:hover .kbtn__arrow {
+    transform: translateX(-2px);
+  }
+  .kbtn--arrow[data-step='next']:hover .kbtn__arrow {
+    transform: translateX(2px);
+  }
+  .kbtn:hover .kbtn__edge,
+  .kbtn:focus-visible .kbtn__edge {
+    opacity: 1;
+  }
+  .kbtn:hover .kbtn__body,
+  .kbtn:focus-visible .kbtn__body {
+    background:
+      radial-gradient(120% 90% at 50% 100%, rgb(246 223 168 / 0.2), transparent 70%),
+      linear-gradient(180deg, #1a2a44, #0a1322);
+  }
+  .kbtn:focus-visible {
+    outline: none;
+  }
+  .kbtn:focus-visible .kbtn__edge {
+    background: #fbeec8;
+  }
+
+  .arch__chips,
+  .arch__scroll {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .isl__fog,
+    .pen__cloth,
+    .pen__folds,
+    .arch__flag > span {
+      animation: none;
+    }
+    .mk,
+    .cart,
+    .arch__nav,
+    .arch__leads path {
+      transition: none !important;
+    }
+  }
+
+  /* ---------- phones: the chart drags sideways, the pennant hangs under it ---------- */
+  @media (max-width: 899px) {
+    .arch__stage {
+      height: auto;
+      aspect-ratio: 4 / 5;
+      max-height: 74svh;
+      min-height: 420px;
+    }
+    .arch__carts,
+    .arch__leads {
+      display: none;
+    }
+    .alab__name {
+      font-size: 0.66rem;
+      letter-spacing: 0.28em;
+      margin-right: -0.28em;
+    }
+    .alab__kind {
+      font-size: 0.68rem;
+    }
+    .arch__panel {
+      position: relative;
+      inset: auto;
+      padding-inline: var(--gutter);
+    }
+    .pen {
+      position: relative;
+      display: none;
+      width: auto;
+      transform: none !important;
+    }
+    .pen.is-on {
+      display: block;
+    }
+    .pen__clip {
+      clip-path: none;
+    }
+    .pen__cloth {
+      --notch: 1.8rem;
+      animation: none;
+      padding: 1.25rem 1.25rem calc(var(--notch) + 1.25rem);
+    }
+    .pen__edge,
+    .pen__body,
+    .pen__folds,
+    .pen--left .pen__edge,
+    .pen--left .pen__body,
+    .pen--left .pen__folds {
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--n)), 0 100%);
+    }
+    .pen__body,
+    .pen--left .pen__body {
+      inset: 1.5px 1.5px 1.5px;
+    }
+    .pen__folds {
+      background: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.04) 0, rgb(0 0 0 / 0.12) 70px, rgb(255 255 255 / 0.04) 150px);
+      animation: none;
+    }
+    .pen__places {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0.4rem 0 0;
+      overflow: visible;
+      clip: auto;
+      white-space: normal;
+      display: grid;
+      gap: 0.9rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--gold-faint);
+    }
+    /* each place: its number badge, then the name, the note and the books on one left edge */
+    .pen__places li {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 0.75rem;
+      row-gap: 0.2rem;
+      align-items: start;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pen__places li > .pnum {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+      margin-top: -0.22rem;
+    }
+    .pen__places li > :not(.pnum) {
+      grid-column: 2;
+    }
+    .pen__pname {
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold-hi);
+    }
+    .pen__pnote {
+      font-size: 0.86rem;
+      line-height: 1.45;
+      color: var(--ink-2);
+    }
+    .pen__pbooks {
+      font-size: 0.72rem;
+      color: var(--ink-3);
+    }
+    .arch__nav {
+      position: relative;
+      left: auto;
+      bottom: auto;
+      justify-content: center;
+      display: none;
+      margin-top: 1rem;
+      translate: none;
+    }
+    .arch__nav.is-on {
+      display: flex;
+      translate: none;
+    }
+    /* where in the chart you are: a thin gold track as wide as the island buttons under it (the script trims it
+       to their outer edges), the thumb a faceted lozenge that moves with the pan */
+    .arch__scroll {
+      position: relative;
+      display: block;
+      width: auto;
+      height: 6px;
+      margin: 0.35rem var(--gutter) 0;
+      opacity: 0;
+      transition: opacity 0.6s var(--ease-out);
+    }
+    .is-drawn .arch__scroll {
+      opacity: 1;
+    }
+    .is-zoomed .arch__scroll {
+      opacity: 0;
+    }
+    .arch__scroll::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      margin-top: -0.5px;
+      background: linear-gradient(90deg, rgb(220 189 126 / 0.08), var(--gold-faint) 6%, var(--gold-line) 50%, var(--gold-faint) 94%, rgb(220 189 126 / 0.08));
+    }
+    .arch__thumb {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 40%;
+      height: 100%;
+      clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+      background: linear-gradient(180deg, #faebc2, #c9a663 55%, #8a6c3a);
+    }
+    .arch__chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem 0.4rem;
+      margin: 1rem var(--gutter) 0;
+    }
+    .is-focused .arch__chips {
+      margin-bottom: 1.25rem;
+    }
+    .arch__chips button {
+      padding: 0.55rem 0.8rem;
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      border: 1px solid var(--gold-faint);
+      transition:
+        color var(--dur-2),
+        border-color var(--dur-2);
+    }
+    .arch__chips button[aria-pressed='true'] {
+      color: var(--gold-hi);
+      border-color: var(--gold);
+    }
+    .arch__chips button:focus-visible {
+      outline: 1px solid var(--gold-hi);
+      outline-offset: 2px;
+    }
+  }
+</style>
+
+<script>
+  import { initArchipelago } from '~/scripts/world/altessa-map';
+  document.querySelectorAll<HTMLElement>('[data-arch]').forEach((root) => initArchipelago(root));
+</script>

@@ -1,0 +1,236 @@
+---
+/**
+ * Opening screen of a world page: the painting dissolving into the page, the world's name in the middle,
+ * its Will above and a few lines below. Uses src/assets/worlds/{slug}-page.webp when the author's
+ * page painting exists, otherwise the home painting.
+ */
+import type { ImageMetadata } from 'astro';
+import { Picture } from 'astro:assets';
+import type { World } from '~/data/worlds';
+import { worldName, type Locale } from '~/i18n';
+
+interface Props {
+  lang: Locale;
+  world: World;
+  will: string;
+  line: string;
+}
+const { lang, world, will, line } = Astro.props;
+const pages = import.meta.glob<ImageMetadata>('../../assets/worlds/*-page.{png,jpg,webp}', { eager: true, import: 'default' });
+const art = Object.entries(pages).find(([p]) => p.includes(`/${world.slug}-page.`))?.[1] ?? world.image;
+---
+
+<section class="wh" data-wh style={`--c:${world.accent}`}>
+  <div class="wh__mask">
+    <div class="wh__art" data-wh-art data-pl-img>
+      <Picture src={art} alt="" formats={['avif', 'webp']} fallbackFormat="webp" widths={[960, 1536, 2048]} sizes="100vw" loading="eager" fetchpriority="high" />
+    </div>
+  </div>
+  <div class="wh__smoke" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <div class="wh__text" data-wh-text>
+    <p class="wh__will"><span>{will}</span></p>
+    <h1 class="display wh__name">{worldName(lang, world.slug)}</h1>
+    <p class="wh__line">{line}</p>
+  </div>
+  <span class="wh__scroll" aria-hidden="true"><i></i></span>
+</section>
+
+<style>
+  .wh {
+    position: relative;
+    height: 100svh;
+    min-height: 36rem;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  /* the mask stays still while the painting drifts inside it, so the bottom always dissolves into the page */
+  .wh__mask {
+    position: absolute;
+    inset: 0 0 -1px;
+    z-index: -3;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 42%, rgb(0 0 0 / 0.55) 68%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 42%, rgb(0 0 0 / 0.55) 68%, transparent 100%);
+  }
+  .wh__art {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+  }
+  .wh__art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 50%, rgb(0 0 0 / 0.35), transparent 70%),
+      linear-gradient(180deg, rgb(0 0 0 / 0.45), transparent 25%),
+      linear-gradient(90deg, rgb(0 0 0 / 0.5), transparent 25%, transparent 75%, rgb(0 0 0 / 0.5));
+  }
+  .wh__art :global(picture),
+  .wh__art :global(img) {
+    width: 100%;
+    height: 100%;
+  }
+  .wh__art :global(img) {
+    object-fit: cover;
+    object-position: 50% 40%;
+    filter: saturate(0.9);
+  }
+  .wh__smoke {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .wh__smoke i {
+    position: absolute;
+    width: 70vw;
+    height: 40vh;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(200 195 188 / 0.2), transparent);
+    filter: blur(30px);
+    animation: smoke 38s linear infinite;
+  }
+  .wh__smoke i:nth-child(1) {
+    top: 18%;
+    left: -40%;
+  }
+  .wh__smoke i:nth-child(2) {
+    top: 52%;
+    left: -60%;
+    animation-duration: 52s;
+    animation-delay: -20s;
+  }
+  .wh__smoke i:nth-child(3) {
+    top: 6%;
+    left: -50%;
+    animation-duration: 64s;
+    animation-delay: -40s;
+    opacity: 0.6;
+  }
+  @keyframes smoke {
+    to {
+      transform: translateX(190vw);
+    }
+  }
+
+  :global(.pl-wait:not(.reduced)) .wh__text > * {
+    opacity: 0;
+  }
+  .wh__text {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    padding-inline: var(--gutter);
+  }
+  .wh__will {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.36em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--c) 80%, #fff);
+  }
+  /* a light shadow on the word and on the lines beside it, so they read over a bright sky without a dark patch */
+  .wh__will span {
+    margin-right: -0.36em;
+    text-shadow:
+      0 1px 2px rgb(0 0 0 / 0.55),
+      0 0 10px rgb(0 0 0 / 0.45);
+  }
+  .wh__will::before,
+  .wh__will::after {
+    content: '';
+    width: 2.25rem;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--c));
+    opacity: 0.8;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+  }
+  .wh__will::after {
+    transform: scaleX(-1);
+  }
+  .wh__name {
+    font-size: clamp(5rem, 2rem + 13vw, 15rem);
+    line-height: 0.85;
+    margin: 0.04em 0 0.12em;
+    letter-spacing: -0.01em;
+    text-shadow: 0 10px 60px rgb(0 0 0 / 0.6);
+  }
+  .wh__line {
+    max-width: 38rem;
+    font-size: var(--fs-lead);
+    font-weight: 300;
+    line-height: 1.5;
+    color: var(--ink-1);
+    text-shadow: 0 2px 18px rgb(0 0 0 / 0.9);
+  }
+  /* a thin line with a spark sliding down it */
+  .wh__scroll {
+    position: absolute;
+    left: 50%;
+    bottom: 2rem;
+    width: 1px;
+    height: 56px;
+    background: linear-gradient(180deg, transparent, var(--gold-line));
+  }
+  .wh__scroll i {
+    position: absolute;
+    left: -2px;
+    top: 0;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #ffcf8a;
+    box-shadow: 0 0 10px #e39445;
+    animation: spark 2.4s var(--ease-in-out) infinite;
+  }
+  @keyframes spark {
+    0% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+    20% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(54px);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wh__smoke i,
+    .wh__scroll i {
+      animation: none;
+    }
+  }
+  @media (max-width: 720px) {
+    .wh__will {
+      letter-spacing: 0.3em;
+      font-size: 0.7rem;
+    }
+    .wh__will::before,
+    .wh__will::after {
+      width: 1.5rem;
+    }
+  }
+</style>
+
+<script>
+  import { gsap, reduced } from '~/scripts/core';
+  import { onReveal } from '~/scripts/preloader';
+  const el = document.querySelector<HTMLElement>('[data-wh]');
+  if (el && !reduced) {
+    // the painting sinks slower than the page; the words lift away
+    gsap.to(el.querySelector('[data-wh-art]'), { yPercent: 16, scale: 1.05, ease: 'none', scrollTrigger: { trigger: el, start: 'top top', end: 'bottom top', scrub: true } });
+    gsap.to(el.querySelector('[data-wh-text]'), { y: -90, opacity: 0, ease: 'none', scrollTrigger: { trigger: el, start: '25% top', end: '80% top', scrub: true } });
+    // the words rise once the loading veil lifts; until then CSS keeps them hidden (.pl-wait), so they appear once
+    onReveal(() => gsap.from(el.querySelectorAll('[data-wh-text] > *'), { y: 30, opacity: 0, duration: 1.3, stagger: 0.14, ease: 'power3.out', delay: 0.1 }));
+  }
+</script>

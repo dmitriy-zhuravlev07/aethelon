@@ -1,0 +1,591 @@
+---
+/** The character card: shared by the home page web and the world pages. Logic in scripts/hero-modal.ts. */
+interface Props {
+  t: { close: string; story: string; can: string; ties: string; slide: string; prev: string; next: string };
+  /** a page can carry two cards (a world's people and the quiz), so the heading id gets a prefix */
+  id?: string;
+}
+const { t, id = 'hm' } = Astro.props;
+---
+
+  <dialog class="hm" data-hm aria-labelledby={`${id}-name`}>
+    <div class="hm__panel">
+      <button type="button" class="hm__close" data-hm-close aria-label={t.close}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16"></path></svg>
+      </button>
+
+      <div class="hm__scroll" data-hm-scroll data-lenis-prevent>
+        <div class="hm__media">
+          <!-- shown only when the card was opened from somewhere the reader may want to return to (the quiz result) -->
+          <button type="button" class="hm__back" data-hm-back hidden>
+            <svg viewBox="0 0 16 10" aria-hidden="true"><path d="M15 5 H2 M6 1 L2 5 L6 9"></path></svg>
+            <span data-hm-back-label></span>
+          </button>
+          <img class="hm__img is-on" alt="" />
+          <img class="hm__img" alt="" />
+          <div class="hm__dots">
+            <button type="button" class="hm__arrow" data-step="-1" aria-label={t.prev}>
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2 L3.5 6 L7.5 10"></path></svg>
+            </button>
+            <button type="button" class="hm__dot is-on" aria-label={`${t.slide} 1`}><i></i></button>
+            <button type="button" class="hm__dot" aria-label={`${t.slide} 2`}><i></i></button>
+            <button type="button" class="hm__arrow" data-step="1" aria-label={t.next}>
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2 L8.5 6 L4.5 10"></path></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="hm__body">
+          <header class="hm__top">
+            <span class="hm__world" data-f="world"></span>
+            <h3 class="hm__name display" id={`${id}-name`} data-f="name"></h3>
+            <p class="hm__role" data-f="role"></p>
+            <p class="hm__line" data-f="line"></p>
+          </header>
+
+          <div class="hm__rest" data-hm-rest data-lenis-prevent>
+          <section class="hm__sec">
+            <h4 class="hm__h">{t.story}</h4>
+            <p class="hm__story" data-f="story"></p>
+          </section>
+          <section class="hm__sec">
+            <h4 class="hm__h">{t.can}</h4>
+            <ul class="hm__can" data-f="can"></ul>
+          </section>
+          <p class="hm__camp" data-f="camp"></p>
+          <section class="hm__sec">
+            <h4 class="hm__h">{t.ties}</h4>
+            <ul class="hm__ties" data-f="ties"></ul>
+          </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+<style>
+  /* ── Hero modal ──────────────────────────────────────── */
+  :global(html.modal-open) {
+    overflow: hidden;
+  }
+  .hm {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    border: 0;
+    background: transparent;
+    color: var(--ink-1);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s var(--ease-out);
+  }
+  .hm:not([open]) {
+    display: none;
+  }
+  .hm.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .hm::backdrop {
+    background: rgb(3 4 9 / 0.8);
+    backdrop-filter: blur(10px);
+  }
+  .hm__panel {
+    --k: 18px;
+    --ph: min(46rem, calc(100dvh - 4rem));
+    position: relative;
+    isolation: isolate;
+    width: min(1080px, 100%);
+    height: var(--ph);
+    transform: translateY(18px) scale(0.98);
+    transition: transform 0.6s var(--ease-out);
+  }
+  .hm.is-open .hm__panel {
+    transform: none;
+  }
+  .hm__panel::before,
+  .hm__panel::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .hm__panel::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(246 223 168 / 0.5), rgb(140 111 62 / 0.15) 40%, rgb(246 223 168 / 0.35));
+  }
+  .hm__panel::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background: linear-gradient(165deg, #121729, #07080f);
+  }
+
+  /* one scroll container for the whole card; the picture stays put on desktop */
+  .hm__scroll {
+    position: absolute;
+    inset: 1px;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    clip-path: polygon(calc(var(--k) - 1px) 0, calc(100% - var(--k) + 1px) 0, 100% calc(var(--k) - 1px), 100% calc(100% - var(--k) + 1px), calc(100% - var(--k) + 1px) 100%, calc(var(--k) - 1px) 100%, 0 calc(100% - var(--k) + 1px), 0 calc(var(--k) - 1px));
+    scrollbar-width: thin;
+    scrollbar-color: rgb(215 178 108 / 0.35) transparent;
+  }
+  .hm__rest {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(215 178 108 / 0.35) transparent;
+  }
+  .hm__scroll::-webkit-scrollbar,
+  .hm__rest::-webkit-scrollbar {
+    width: 6px;
+  }
+  .hm__scroll::-webkit-scrollbar-track,
+  .hm__rest::-webkit-scrollbar-track {
+    background: transparent;
+    margin-block: 24px;
+  }
+  .hm__scroll::-webkit-scrollbar-thumb,
+  .hm__rest::-webkit-scrollbar-thumb {
+    background: linear-gradient(var(--gold-lo), var(--gold), var(--gold-lo));
+    border-radius: 3px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  .hm__close {
+    position: absolute;
+    right: 1.1rem;
+    top: 1.1rem;
+    z-index: 3;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--gold-hi);
+    background: rgb(4 5 11 / 0.7);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+    transition:
+      transform 0.5s var(--ease-out),
+      box-shadow var(--dur-2);
+  }
+  .hm__close svg {
+    width: 14px;
+    height: 14px;
+  }
+  .hm__close path {
+    stroke: currentColor;
+    stroke-width: 1.4;
+  }
+  .hm__close:hover {
+    transform: rotate(90deg);
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+
+  .hm__media {
+    position: sticky;
+    top: 0;
+    height: calc(var(--ph) - 2px);
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  /* "back to your result": a dark pill in the picture's top-left corner */
+  .hm__back {
+    position: absolute;
+    left: 1.1rem;
+    top: 1.1rem;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    height: 40px;
+    padding: 0 1rem 0 0.85rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    color: var(--gold-hi);
+    background: rgb(4 5 11 / 0.7);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+    transition:
+      box-shadow var(--dur-2),
+      gap var(--dur-2) var(--ease-out);
+  }
+  .hm__back[hidden] {
+    display: none;
+  }
+  .hm__back:hover,
+  .hm__back:focus-visible {
+    gap: 0.75rem;
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+  .hm__back svg {
+    width: 16px;
+    height: 10px;
+  }
+  .hm__back path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+  }
+  .hm__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 20%;
+    /* the next picture wipes in diagonally over the current one */
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+    transform: scale(1.06);
+    transition:
+      clip-path 1s var(--ease-in-out),
+      transform 1.6s var(--ease-out);
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .hm__img.is-on {
+    clip-path: polygon(0 0, 130% 0, 100% 100%, -30% 100%);
+    transform: none;
+    z-index: 1;
+  }
+  .hm__media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, transparent 70%, rgb(5 6 12 / 0.7));
+    pointer-events: none;
+  }
+  .hm__dots {
+    position: absolute;
+    left: 50%;
+    bottom: 1rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transform: translateX(-50%);
+  }
+  .hm__arrow {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: var(--gold-hi);
+    background: rgb(4 5 11 / 0.45);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 0 0 1px rgb(246 223 168 / 0.25);
+    transition:
+      box-shadow var(--dur-2),
+      transform 0.4s var(--ease-out);
+  }
+  .hm__arrow svg {
+    width: 11px;
+    height: 11px;
+  }
+  .hm__arrow path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .hm__arrow:hover,
+  .hm__arrow:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+  .hm__arrow[data-step='-1']:hover {
+    transform: translateX(-2px);
+  }
+  .hm__arrow[data-step='1']:hover {
+    transform: translateX(2px);
+  }
+  .hm__dot {
+    position: relative;
+    width: 44px;
+    height: 18px;
+  }
+  .hm__dot::before,
+  .hm__dot i {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2px;
+    margin-top: -1px;
+    border-radius: 1px;
+  }
+  .hm__dot::before {
+    background: rgb(246 223 168 / 0.28);
+  }
+  .hm__dot i {
+    background: var(--gold-hi);
+    box-shadow: 0 0 8px rgb(246 223 168 / 0.6);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .hm__dot.is-on i {
+    animation: hm-fill 6s linear forwards;
+  }
+  @keyframes hm-fill {
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hm__dot.is-on i {
+      animation: none;
+      transform: scaleX(1);
+    }
+  }
+
+  .hm__body {
+    display: flex;
+    flex-direction: column;
+    height: calc(var(--ph) - 2px);
+    padding-top: clamp(2rem, 3.4vw, 3rem);
+  }
+  .hm__top {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0 clamp(4rem, 5vw, 5rem) 1.25rem clamp(1.75rem, 3.4vw, 3rem);
+  }
+  /* the lower part scrolls under the fixed header and fades at the edges */
+  .hm__rest {
+    --ft: 0px;
+    --fb: 3rem;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 1.25rem clamp(1.75rem, 3.4vw, 3rem) clamp(2.25rem, 4vw, 3.5rem);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%);
+  }
+  .hm__world {
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--c, var(--gold));
+  }
+  .hm__name {
+    font-size: clamp(2.3rem, 1.6rem + 2vw, 3.4rem);
+    line-height: 0.95;
+  }
+  .hm__role {
+    color: var(--ink-3);
+    font-size: 0.98rem;
+  }
+  .hm__line {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.25;
+    color: var(--ink-1);
+    margin-top: 0.6rem;
+    padding-left: 1.1rem;
+    border-left: 1px solid var(--c, var(--gold));
+  }
+  .hm__sec {
+    display: grid;
+    gap: 0.75rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  /* a hero with no ties (the world pages' own people) has no Ties section at all */
+  .hm__sec[hidden] {
+    display: none;
+  }
+  .hm__h {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.3rem;
+    line-height: 1.1;
+    color: var(--gold-hi);
+  }
+  .hm__story {
+    color: var(--ink-2);
+    font-size: 1rem;
+  }
+  .hm__can {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .hm__can :global(li) {
+    position: relative;
+    padding-left: 1.4rem;
+    color: var(--ink-2);
+  }
+  .hm__can :global(b) {
+    font-weight: 500;
+    color: var(--ink-1);
+  }
+  .hm__can :global(li)::before {
+    content: '';
+    position: absolute;
+    left: 0.15rem;
+    top: 0.55em;
+    width: 7px;
+    height: 7px;
+    background: var(--c, var(--gold));
+    transform: rotate(45deg);
+    box-shadow: 0 0 10px var(--c, var(--gold));
+  }
+  .hm__camp {
+    margin-top: -0.4rem;
+    color: var(--ink-3);
+    font-size: 0.9rem;
+  }
+  .hm__camp:empty {
+    display: none;
+  }
+  .hm__ties {
+    display: grid;
+    gap: 0.3rem;
+    margin-inline: -0.5rem;
+  }
+  .hm__ties :global(button) {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    gap: 0.9rem;
+    width: 100%;
+    padding: 0.5rem;
+    text-align: left;
+    border-radius: 12px;
+    transition: background-color var(--dur-2);
+  }
+  .hm__ties :global(button:hover),
+  .hm__ties :global(button:focus-visible) {
+    background: rgb(215 178 108 / 0.07);
+  }
+  .hm__ties :global(img) {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: 50% 18%;
+    box-shadow:
+      0 0 0 1px var(--tc),
+      0 0 0 3px var(--void-0),
+      0 0 0 4px color-mix(in oklab, var(--tc) 30%, transparent);
+  }
+  .hm__ties :global(b) {
+    display: block;
+    font-weight: 500;
+    font-size: 0.98rem;
+    color: var(--ink-1);
+  }
+  .hm__ties :global(small) {
+    display: block;
+    color: var(--ink-3);
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+
+
+  /* a hero without pictures yet */
+  .hm__media.is-empty .hm__img,
+  .hm__media.is-empty .hm__dots {
+    display: none;
+  }
+  .hm__media.is-single .hm__dots {
+    display: none;
+  }
+  .hm__media.is-empty {
+    background:
+      radial-gradient(60% 45% at 50% 38%, color-mix(in oklab, var(--c, var(--gold)) 22%, transparent), transparent 70%),
+      linear-gradient(170deg, #161a26, #0a0c13);
+  }
+  .hm__media.is-empty::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 60%;
+    aspect-ratio: 100 / 130;
+    margin-left: -30%;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 130'%3E%3Cpath d='M50 22 a17 19 0 1 0 0.1 0 Z M18 130 C18 92 30 74 50 74 C70 74 82 92 82 130 Z' fill='rgba(215,178,108,0.1)' stroke='rgba(215,178,108,0.3)'/%3E%3C/svg%3E") no-repeat center bottom / contain;
+  }
+
+  @media (max-width: 699px) {
+    /* the card becomes a full-screen sheet with one scroll */
+    .hm {
+      padding: 0;
+    }
+    .hm__panel {
+      --k: 0px;
+      --ph: 100dvh;
+      width: 100%;
+    }
+    .hm__panel::before {
+      display: none;
+    }
+    .hm__panel::after {
+      inset: 0;
+      background: #0a0d18;
+    }
+    .hm__scroll {
+      inset: 0;
+      display: block;
+      overflow-y: auto;
+      clip-path: none;
+    }
+    .hm__scroll::-webkit-scrollbar {
+      width: 0;
+    }
+    .hm__media {
+      position: relative;
+      height: min(62dvh, 125vw);
+    }
+    .hm__media::after {
+      inset: 0 0 -1px;
+      background: linear-gradient(180deg, rgb(10 13 24 / 0.4), transparent 22%, transparent 55%, rgb(10 13 24 / 0.75) 82%, #0a0d18);
+    }
+    .hm__close {
+      position: fixed;
+      right: 1rem;
+      top: 1rem;
+    }
+    .hm__back {
+      position: fixed;
+      left: 1rem;
+      top: 1rem;
+    }
+    .hm__body {
+      height: auto;
+      padding: 1.5rem 0 0;
+    }
+    .hm__top {
+      padding: 0 1.25rem 0.5rem;
+    }
+    .hm__rest {
+      overflow: visible;
+      gap: 1.25rem;
+      padding: 1rem 1.25rem 3rem;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    .hm__line {
+      font-size: 1.3rem;
+    }
+  }
+</style>

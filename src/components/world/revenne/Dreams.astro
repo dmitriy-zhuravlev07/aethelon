@@ -1,0 +1,257 @@
+---
+/**
+ * Working the dream: a bento of five living pictures, each one canvas.
+ * brought (big) — the Reverie above, a palace courtyard below; the reader drags a lantern, a key or a mirror down onto a
+ *                 plinth, it sets into a real thing, and the light of one window across the yard pours into it
+ * skill    — a soldier of sleep wins a power in the dream (a blade of light, a step through a wall, fire from the hand),
+ *            uses it awake while an hourglass runs down, finds it gone, and goes back to sleep
+ * cut      — a healer's needle of light follows one thread out of a sleeper's tangle; it is cut and coils into a pearl
+ * licensed — the College's seal comes down on a licence; the clauses are read by a passing lamp
+ * duel     — two courtiers fence in the Reverie; each touch breaks a pearl of memory off the loser; in the morning he is
+ *            unhurt, with gaps among his pearls, and the face in his portrait fades
+ */
+import type { DreamsContent } from '~/i18n/revenne/dreams.en';
+type Props = DreamsContent;
+const { title, lead, brought, cells } = Astro.props;
+const cell = (id: DreamsContent['cells'][number]['id']) => cells.find((c) => c.id === id)!;
+const small = ['skill', 'cut', 'licensed', 'duel'] as const;
+---
+
+<section class="drm wrap" data-dreams>
+  <header class="drm__head">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="drm__lead" data-reveal data-reveal-delay="0.08">{lead}</p>
+  </header>
+
+  <ul class="bento mslider" data-mslider data-mslider-label={title}>
+    <li class="cell cell--big" data-reveal data-dreams-cell>
+      <div class="cell__pic" data-dreams-pic="brought">
+        <canvas role="img" aria-label={brought.stage}></canvas>
+        {
+          brought.things.map((th) => (
+            <button type="button" class="thing" data-thing={th.id} aria-label={th.name} aria-pressed="false" data-cursor-color="#ece6da" />
+          ))
+        }
+        <span class="layer layer--dream" aria-hidden="true">{brought.dream}</span>
+        <span class="layer layer--waking" aria-hidden="true">{brought.waking}</span>
+        <span class="cell__hint" aria-hidden="true">{brought.hint}</span>
+      </div>
+      <div class="cell__text">
+        <h3 class="cell__name display">{brought.title}</h3>
+        <p class="cell__body">{brought.text}</p>
+      </div>
+    </li>
+    {
+      small.map((id, i) => (
+        <li class="cell" data-reveal data-reveal-delay={String([0.06, 0.12, 0.06, 0.12][i])}>
+          <div class="cell__pic" data-dreams-pic={id}>
+            <canvas />
+          </div>
+          <div class="cell__text">
+            <h3 class="cell__name display">{cell(id).title}</h3>
+            <p class="cell__body">{cell(id).text}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .drm {
+    padding-block: var(--section-y);
+  }
+  /* the heading and a short lead, centred above the grid */
+  .drm__head {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    text-align: center;
+    margin: 0 auto clamp(2rem, 4vw, 3rem);
+  }
+  .drm__lead {
+    color: var(--ink-2);
+    max-width: 44rem;
+    text-wrap: balance;
+  }
+  .bento {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: clamp(0.75rem, 1.4vw, 1.1rem);
+  }
+
+  /* faceted cells: the edge is a layer under the body, cut to the same shape */
+  .cell {
+    --k: 14px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 1rem;
+    padding: 0.6rem 0.6rem 1.6rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+  }
+  .cell::before,
+  .cell::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+  .cell::before {
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(246 230 189 / 0.36), rgb(139 111 62 / 0.1) 45%, rgb(246 230 189 / 0.22));
+  }
+  .cell::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(80% 55% at 50% 30%, rgb(236 230 218 / 0.06), transparent 70%),
+      linear-gradient(170deg, #121734, #07081a);
+  }
+  .cell--big {
+    grid-row: 1 / span 2;
+  }
+  .cell__pic {
+    --kp: 9px;
+    position: relative;
+    height: 100%;
+    min-height: 11.5rem;
+    overflow: hidden;
+    clip-path: polygon(var(--kp) 0, calc(100% - var(--kp)) 0, 100% var(--kp), 100% calc(100% - var(--kp)), calc(100% - var(--kp)) 100%, var(--kp) 100%, 0 calc(100% - var(--kp)), 0 var(--kp));
+    background: #05061a;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .cell--big .cell__pic {
+    min-height: 26rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cell__pic canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* a handle on each thing: drag it, or focus it and press Enter */
+  .thing {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 12%;
+    height: 16%;
+    transform: translate(-50%, -50%);
+    border-radius: 30%;
+    background: none;
+    cursor: grab;
+    touch-action: none;
+  }
+  .is-dragging .thing {
+    cursor: grabbing;
+  }
+  .thing:focus {
+    outline: none;
+  }
+  .thing:focus-visible {
+    box-shadow:
+      0 0 0 1px var(--gold-line),
+      0 0 22px rgb(236 230 218 / 0.25);
+  }
+  .layer,
+  .cell__hint {
+    position: absolute;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .layer {
+    left: 1rem;
+    font-size: 0.64rem;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+  }
+  .layer--dream {
+    top: 0.8rem;
+    color: var(--pearl);
+    text-shadow: 0 0 8px rgb(60 50 100 / 0.7);
+  }
+  .layer--waking {
+    top: calc(46% + 0.9rem);
+    color: var(--gold-hi);
+  }
+  .cell__hint {
+    left: 50%;
+    bottom: 0.7rem;
+    transform: translateX(-50%);
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+
+  .cell__text {
+    align-self: end;
+    display: grid;
+    gap: 0.4rem;
+    padding-inline: 0.9rem;
+  }
+  .cell__name {
+    font-size: 1.55rem;
+    line-height: 1.05;
+  }
+  .cell--big .cell__name {
+    font-size: var(--fs-d3);
+  }
+  .cell__body {
+    color: var(--ink-2);
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 1000px) {
+    .bento {
+      grid-template-columns: 1fr 1fr;
+    }
+    .cell--big {
+      grid-column: 1 / -1;
+      grid-row: auto;
+    }
+    .cell--big .cell__pic {
+      min-height: 24rem;
+    }
+  }
+  @media (max-width: 600px) {
+    .bento {
+      grid-template-columns: 1fr;
+    }
+    .cell--big .cell__pic {
+      min-height: 20rem;
+    }
+  }
+  /* phones: a carousel (styles/global.css .mslider); every picture one size (4:3), so every title starts on one line */
+  @media (max-width: 768px) {
+    .cell {
+      grid-template-rows: auto 1fr;
+      align-content: start;
+    }
+    .cell__pic,
+    .cell--big .cell__pic {
+      height: auto;
+      min-height: 0;
+      aspect-ratio: 4 / 3;
+    }
+    .cell__text {
+      align-self: start;
+    }
+    .cell--big .cell__name {
+      font-size: 1.55rem;
+    }
+  }
+</style>
+
+<script>
+  import { initMobileSliders } from '~/scripts/mobile-slider';
+  import { initDreams } from '~/scripts/world/revenne-dreams';
+  document.querySelectorAll<HTMLElement>('[data-dreams]').forEach(initDreams);
+  initMobileSliders();
+</script>

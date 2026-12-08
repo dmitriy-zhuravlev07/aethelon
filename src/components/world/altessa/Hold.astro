@@ -1,0 +1,134 @@
+---
+/**
+ * The Will of Altessa is Freedom: the Heart wants everything loose of everything else, and only runes can bind it.
+ * On the stage a broken piece of an island hangs inside a ring of runes from an old stave. Left alone it splits and
+ * drifts upward, and the crystals slide out of the rock and float away. Press and hold (or hold Space / Enter): the
+ * runes light one by one, lines of light tighten, and every piece is pulled back into place. Let go and it comes
+ * apart again. Everything is drawn in code (src/scripts/world/altessa-hold.ts); the runes come from runes.ts.
+ */
+import type { HoldContent } from '~/i18n/altessa/hold.en';
+type Props = HoldContent;
+const { title, text, hint, caption, stage, grip } = Astro.props;
+---
+
+<section class="hold wrap" data-hold>
+  <div class="hold__text">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="hold__p" data-reveal data-reveal-delay="0.08">{text}</p>
+    <p class="hold__hint" data-reveal data-reveal-delay="0.12">{hint}</p>
+    <p class="hold__caption" data-reveal data-reveal-delay="0.16">{caption}</p>
+  </div>
+
+  <div class="hold__side">
+    <div
+      class="hold__stage"
+      data-hold-stage
+      data-reveal
+      tabindex="0"
+      role="button"
+      aria-pressed="false"
+      aria-label={grip}
+      aria-describedby="hold-stage-desc"
+      data-cursor-color="#c2b4ea"
+    >
+      <canvas aria-hidden="true"></canvas>
+      <span class="sr-only" id="hold-stage-desc">{stage}</span>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hold {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    align-items: center;
+    gap: 3rem clamp(2.5rem, 6vw, 7rem);
+    padding-block: var(--section-y);
+  }
+  .hold__text {
+    display: grid;
+    gap: 1.1rem;
+  }
+  .hold__p {
+    color: var(--ink-2);
+    max-width: 34rem;
+  }
+  /* the hint and the caption: two quiet lines on the same left edge as the text */
+  .hold__hint,
+  .hold__caption {
+    max-width: 34rem;
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 0.92rem;
+    line-height: 1.5;
+    text-align: left;
+  }
+  .hold__hint {
+    margin-top: 0.4rem;
+    color: var(--ink-2);
+  }
+
+  .hold__side {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+  }
+
+  /* the island and its ring of runes, straight on the sky: no plate, the ring is the frame */
+  .hold__stage {
+    position: relative;
+    aspect-ratio: 1000 / 860;
+    width: min(100%, 760px);
+    border-radius: 50%;
+    cursor: pointer;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hold__stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .hold__stage:focus {
+    outline: none;
+  }
+  .hold__stage:focus-visible {
+    box-shadow:
+      0 0 0 1px var(--gold-line),
+      0 0 40px rgb(220 189 126 / 0.12);
+  }
+
+  /* narrow screens: text, then the stage, the hint and the caption under it, all on the text's left edge */
+  @media (max-width: 899px) {
+    .hold {
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+    }
+    .hold__text,
+    .hold__side {
+      display: contents;
+    }
+    .hold__stage {
+      order: 1;
+      justify-self: center;
+      width: min(100%, 620px);
+      margin-block: 0.4rem 0;
+    }
+    .hold__hint {
+      order: 2;
+      margin-top: 0;
+    }
+    .hold__caption {
+      order: 3;
+    }
+  }
+</style>
+
+<script>
+  import { initHold } from '~/scripts/world/altessa-hold';
+  document.querySelectorAll<HTMLElement>('[data-hold]').forEach(initHold);
+</script>

@@ -1,0 +1,1339 @@
+---
+/**
+ * "The Rite of Meeting", the Twain mini-game. Four quiet choices made with pictures (a door, a light, a track
+ * in the snow, a thing on the altar); four candles light one by one; then the candles go out, mist gathers and
+ * condenses into a Totem, and its card arrives: manner, four facets, one of its two shades. Found Totems gather
+ * in a bestiary that folds out under the altar. Logic and the trait mapping in scripts/world/twain-rite.ts.
+ * Author art (docs/26-twain-assets.md §3–4): src/assets/twain/rite/{step}-{option}.webp and src/assets/twain/totems/{totem}.webp;
+ * until a picture exists, a line drawing on a dusk gradient (rite) or a pale outline in a glow (Totem) stands in.
+ *
+ * The Totem pictures are pale light on pure black and are laid over the scene with `mix-blend-mode: screen`.
+ * For the black to vanish, nothing between the picture and the altar's background may form its own stacking
+ * context (no transform, filter, opacity or isolation on .rt-totem / .rt-totem__beast): every animation runs on
+ * the picture itself.
+ */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import type { RiteContent } from '~/i18n/twain/rite.en';
+import { RITE_GLYPH, TOTEM_LINE } from './rite-art';
+
+type Props = RiteContent;
+const t = Astro.props;
+
+const riteFiles = import.meta.glob<ImageMetadata>('../../../assets/twain/rite/*.{png,webp}', { eager: true, import: 'default' });
+const totemFiles = import.meta.glob<ImageMetadata>('../../../assets/twain/totems/*.{png,webp}', { eager: true, import: 'default' });
+const pick = (files: Record<string, ImageMetadata>, name: string) => Object.entries(files).find(([k]) => /\/([^/]+)\.(png|webp)$/.exec(k)?.[1] === name)?.[1];
+
+/* rite cards: `door-oak.webp` etc.; Totems: a large picture for the reveal, a small one for the bestiary */
+const riteArt: Record<string, string> = {};
+for (const step of t.steps) {
+  for (const o of step.options) {
+    const f = pick(riteFiles, `${step.id}-${o.id}`);
+    if (f) riteArt[o.id] = (await getImage({ src: f, width: Math.min(720, f.width), format: 'webp' })).src;
+  }
+}
+const totemArt: Record<string, { big: string; small: string }> = {};
+for (const tm of t.totems) {
+  const f = pick(totemFiles, tm.id);
+  if (f) {
+    totemArt[tm.id] = {
+      big: (await getImage({ src: f, width: Math.min(900, f.width), format: 'webp' })).src,
+      small: (await getImage({ src: f, width: Math.min(260, f.width), format: 'webp' })).src,
+    };
+  }
+}
+
+const total = t.steps.length;
+const countText = t.count.replace('{n}', '0').replace('{total}', String(t.totems.length));
+const TONE = { warm: '240 196 120', cold: '200 210 228', snow: '214 222 236' } as const;
+---
+
+<section class="rt wrap" data-rite data-text={JSON.stringify(t)} data-art={JSON.stringify({ rite: riteArt, totem: totemArt })}>
+  <header class="rt__head">
+    <h2 class="display d2" data-reveal>{t.title}</h2>
+    <p class="rt__lead" data-reveal data-reveal-delay="0.08">{t.lead}</p>
+  </header>
+
+  <div class="rt__altar" data-altar data-reveal>
+    <div class="rt__bar">
+      <p class="rt__prompt" data-prompt aria-live="polite">{t.steps[0].prompt}</p>
+      <ol class="rt-candles" data-candles aria-label={t.progress.replace('{n}', '1').replace('{total}', String(total))}>
+        {
+          t.steps.map((_, i) => (
+            <li class:list={['rt-candle', i === 0 && 'is-now']} data-candle={i}>
+              <svg viewBox="0 0 20 44" aria-hidden="true">
+                <ellipse class="rt-candle__halo" cx="10" cy="9" rx="9" ry="9" />
+                <path class="rt-candle__flame" d="M10 1.5 C13 5.5 13.6 8.4 10 11.6 C6.4 8.4 7 5.5 10 1.5 Z" />
+                <path class="rt-candle__wick" d="M10 11.4 V15" />
+                <path class="rt-candle__body" d="M6.5 15 H13.5 V39 H6.5 Z" />
+                <path class="rt-candle__foot" d="M3 39.5 H17 M4.5 42 H15.5" />
+              </svg>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+
+    <div class="rt__steps" data-steps>
+      {
+        t.steps.map((step, i) => (
+          <div class="rt-step" data-step={i} role="group" aria-label={step.prompt} hidden={i > 0}>
+            {step.options.map((o) => {
+              const g = RITE_GLYPH[o.id];
+              const img = riteArt[o.id];
+              return (
+                <button type="button" class="rt-opt" data-option={o.id} style={`--gx:${g.glow[0]}%;--gy:${g.glow[1]}%;--tone:${TONE[g.tone]}`}>
+                  <span class="rt-opt__frame">
+                    {img ? (
+                      <img class="rt-opt__img" src={img} alt="" width="720" height="720" loading="lazy" decoding="async" />
+                    ) : (
+                      <span class="rt-opt__ph" aria-hidden="true">
+                        <svg viewBox="0 0 100 100">
+                          {g.faint && <path class="g-faint" d={g.faint} />}
+                          {g.dots && <path class="g-dots" d={g.dots} />}
+                          <path class="g-line" d={g.line} />
+                          {g.warm && <path class="g-warm" d={g.warm} />}
+                        </svg>
+                      </span>
+                    )}
+                  </span>
+                  <span class="rt-opt__label">{o.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))
+      }
+      <!-- phones: the cards are a row to swipe; the dots say which one is in the middle, the arrows move it.
+           Each card is a button of its own, so these helpers stay out of the keyboard and the reader's way. -->
+      <div class="rt-swipe" data-swipe aria-hidden="true">
+        <button type="button" class="rt-swipe__arrow" data-swipe-go="-1" tabindex="-1">
+          <svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"></path></svg>
+        </button>
+        <span class="rt-swipe__dots">
+          {t.steps[0].options.map((_, i) => <i class:list={[i === 1 && 'is-on']} data-swipe-dot={i} />)}
+        </span>
+        <button type="button" class="rt-swipe__arrow" data-swipe-go="1" tabindex="-1">
+          <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="rt-reveal" data-result hidden>
+      <div class="rt-totem" data-totem>
+        <canvas class="rt-totem__mist" data-mist aria-hidden="true"></canvas>
+        <span class="rt-totem__glow" data-glow aria-hidden="true"></span>
+        <div class="rt-totem__beast" data-beast></div>
+      </div>
+
+      <article class="rt-card" data-card aria-labelledby="rt-card-name">
+        <header class="rt-card__head">
+          <h3 class="display rt-card__name" id="rt-card-name" data-name tabindex="-1"></h3>
+          <p class="rt-card__shade" data-shade></p>
+          <p class="rt-card__manner" data-manner></p>
+        </header>
+
+        <dl class="rt-card__facets">
+          <div><dt>{t.facets.merging}</dt><dd data-facet="merging"></dd></div>
+          <div><dt>{t.facets.thread}</dt><dd data-facet="thread"></dd></div>
+          <div><dt>{t.facets.eyes}</dt><dd data-facet="eyes"></dd></div>
+          <div class="is-price"><dt>{t.facets.price}</dt><dd data-facet="price"></dd></div>
+        </dl>
+
+        <div class="rt-card__shades">
+          <p class="rt-card__label">{t.shades}</p>
+          <div class="rt-card__pair">
+            <div class="rt-shade is-mine" data-mine><b></b><span></span></div>
+            <div class="rt-shade" data-other><b></b><span></span><small>{t.otherShade}</small></div>
+          </div>
+        </div>
+
+        <footer class="rt-card__foot">
+          <div class="rt-path" data-path>
+            <p class="rt-card__label">{t.path}</p>
+            <ul class="rt-path__list" data-path-list></ul>
+          </div>
+          <button type="button" class="rt__again" data-again>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8 A5 5 0 1 1 11.5 4.5 M13 2.5 V5.5 H10"></path></svg>
+            {t.again}
+          </button>
+        </footer>
+      </article>
+    </div>
+
+    <div class="rt__dark" data-dark aria-hidden="true">
+      <canvas class="rt__dark-fx" data-dark-fx></canvas>
+      <p data-dark-line>{t.dark}</p>
+    </div>
+
+    <!-- the bestiary: folded under the altar, a faceted toggle with the count -->
+    <div class="rt-book" data-book>
+      <button type="button" class="rt-book__toggle" data-book-toggle aria-expanded="false" aria-controls="rt-book-panel">
+        <span class="rt-book__title">{t.bestiary}</span>
+        <span class="rt-book__count" data-count>{countText}</span>
+        <span class="rt-book__pips" aria-hidden="true">
+          {t.totems.map((tm) => <i data-pip={tm.id} />)}
+        </span>
+        <svg class="rt-book__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5 L8 10.5 L12 6.5"></path></svg>
+      </button>
+      <div class="rt-book__panel" id="rt-book-panel" data-book-panel hidden>
+        <ul class="rt-book__list">
+          {
+            t.totems.map((tm) => {
+              const art = totemArt[tm.id];
+              const ln = TOTEM_LINE[tm.id];
+              return (
+                <li>
+                  <button type="button" class="rt-slot" data-slot={tm.id} disabled aria-label={tm.name}>
+                    <span class="rt-slot__art" aria-hidden="true">
+                      {art ? (
+                        <img src={art.small} alt="" width="260" height="260" loading="lazy" decoding="async" />
+                      ) : (
+                        <svg viewBox="0 0 100 100">
+                          {ln.tube && <path class="t-tube-edge" d={ln.tube.d} style={`stroke-width:${ln.tube.w + 0.9}`} />}
+                          {ln.tube && <path class="t-tube-core" d={ln.tube.d} style={`stroke-width:${ln.tube.w}`} />}
+                          <path class="t-body" d={ln.body} />
+                          {ln.detail && <path class="t-detail" d={ln.detail} />}
+                        </svg>
+                      )}
+                    </span>
+                    <span class="rt-slot__body">
+                      <b>{tm.name}</b>
+                      <span class="rt-slot__marks" aria-hidden="true">
+                        <i data-mark="0" />
+                        <i data-mark="1" />
+                      </span>
+                      <span class="rt-slot__text" data-slot-text>
+                        {t.notYet}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .rt {
+    --rt-silver: 200 210 228;
+    --rt-candle: 240 196 120;
+    padding-block: var(--section-y);
+  }
+  .rt__head {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 42rem;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+  }
+  .rt__lead {
+    color: var(--ink-2);
+    max-width: 38rem;
+  }
+
+  /* the altar: a faceted plate, the gold edge a layer under the slate body */
+  .rt__altar {
+    --k: 18px;
+    position: relative;
+    isolation: isolate;
+    padding: clamp(1rem, 2.4vw, 2rem);
+  }
+  .rt__altar::before,
+  .rt__altar::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .rt__altar::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.42), rgb(134 104 58 / 0.14) 45%, rgb(244 226 180 / 0.3));
+  }
+  .rt__altar::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(60% 50% at 50% 0%, rgb(var(--rt-candle) / 0.06), transparent 70%),
+      radial-gradient(80% 70% at 50% 110%, rgb(76 91 122 / 0.22), transparent 70%),
+      linear-gradient(172deg, #121621, #07080d);
+  }
+
+  /* the line above the cards, and four candles */
+  .rt__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: clamp(1rem, 2vw, 1.5rem);
+    min-height: 48px;
+  }
+  /* while the dark falls, the candles stay above it so they can be seen going out */
+  .rt__altar.is-dark .rt__bar {
+    position: relative;
+    z-index: 4;
+  }
+  .rt__altar.is-dark .rt__prompt {
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  .rt__bar[hidden],
+  .rt__steps[hidden] {
+    display: none;
+  }
+  .rt__prompt {
+    font-size: clamp(1.05rem, 0.98rem + 0.35vw, 1.3rem);
+    letter-spacing: 0.01em;
+    color: var(--ink-1);
+  }
+  .rt-candles {
+    display: flex;
+    gap: 0.65rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .rt-candle svg {
+    display: block;
+    width: 18px;
+    height: 40px;
+    overflow: visible;
+  }
+  .rt-candle__body {
+    fill: rgb(236 228 214 / 0.08);
+    stroke: var(--gold-line);
+    stroke-width: 1;
+  }
+  .rt-candle__foot,
+  .rt-candle__wick {
+    fill: none;
+    stroke: var(--gold-line);
+    stroke-width: 1;
+    stroke-linecap: round;
+  }
+  .rt-candle__flame {
+    fill: rgb(var(--rt-candle));
+    opacity: 0;
+    transform-origin: 10px 11px;
+    transform: scale(0.4);
+    transition:
+      opacity 0.5s,
+      transform 0.6s var(--ease-out);
+  }
+  .rt-candle__halo {
+    fill: rgb(var(--rt-candle) / 0.22);
+    filter: blur(3px);
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  /* the candle of the choice being made: an ember on the wick */
+  .rt-candle.is-now .rt-candle__wick {
+    stroke: rgb(var(--rt-candle) / 0.9);
+    filter: drop-shadow(0 0 2px rgb(var(--rt-candle)));
+    animation: rt-ember 1.8s ease-in-out infinite;
+  }
+  .rt-candle.is-lit .rt-candle__flame {
+    opacity: 1;
+    transform: none;
+    animation: rt-flicker 2.6s ease-in-out infinite;
+  }
+  .rt-candle.is-lit .rt-candle__halo {
+    opacity: 1;
+  }
+  .rt-candle.is-lit .rt-candle__body {
+    fill: rgb(236 228 214 / 0.16);
+    stroke: rgb(244 226 180 / 0.45);
+  }
+  .rt-candle:nth-child(2).is-lit .rt-candle__flame {
+    animation-delay: -0.7s;
+  }
+  .rt-candle:nth-child(3).is-lit .rt-candle__flame {
+    animation-delay: -1.3s;
+  }
+  .rt-candle:nth-child(4).is-lit .rt-candle__flame {
+    animation-delay: -1.9s;
+  }
+  @keyframes rt-flicker {
+    0%,
+    100% {
+      transform: scale(1) skewX(0deg);
+    }
+    30% {
+      transform: scale(0.94, 1.05) skewX(-3deg);
+    }
+    60% {
+      transform: scale(1.03, 0.96) skewX(2deg);
+    }
+  }
+  @keyframes rt-ember {
+    50% {
+      stroke: rgb(var(--rt-candle) / 0.4);
+    }
+  }
+
+  /* three cards */
+  .rt-step {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(0.8rem, 1.8vw, 1.5rem);
+  }
+  .rt-step[hidden] {
+    display: none;
+  }
+  .rt-opt {
+    --k: 14px;
+    --tone: 200 210 228;
+    position: relative;
+    display: grid;
+    gap: 0.8rem;
+    text-align: center;
+    color: var(--ink-2);
+    transition:
+      transform 0.6s var(--ease-out),
+      opacity 0.5s,
+      filter 0.5s;
+  }
+  .rt-opt__frame {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    aspect-ratio: 1;
+    padding: 1px;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.36), rgb(134 104 58 / 0.12) 50%, rgb(244 226 180 / 0.26));
+    transition: background 0.5s;
+  }
+  .rt-opt__img,
+  .rt-opt__ph {
+    --kk: calc(var(--k) - 0.4px);
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: #07080d;
+    transition:
+      filter 0.6s,
+      transform 1.2s var(--ease-out);
+  }
+  .rt-opt__img {
+    filter: brightness(0.9) saturate(0.92);
+  }
+  /* the stand-in picture: dusk air, one light, a fine drawing of the subject */
+  .rt-opt__ph {
+    position: relative;
+    background:
+      radial-gradient(38% 34% at var(--gx) var(--gy), rgb(var(--tone) / 0.2), transparent 70%),
+      radial-gradient(90% 70% at 50% 40%, rgb(76 91 122 / 0.32), transparent 72%),
+      radial-gradient(60% 50% at 70% 90%, rgb(122 106 150 / 0.1), transparent 70%),
+      linear-gradient(180deg, #151a27, #090b12 80%);
+  }
+  .rt-opt__ph::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(75% 75% at 50% 50%, transparent 55%, #05060a 100%);
+  }
+  .rt-opt__ph svg {
+    position: absolute;
+    inset: 12%;
+    width: 76%;
+    height: 76%;
+    overflow: visible;
+  }
+  .rt-opt__ph path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .g-line {
+    stroke: rgb(var(--rt-silver) / 0.78);
+    stroke-width: 1.2;
+    filter: drop-shadow(0 0 3px rgb(var(--rt-silver) / 0.35));
+  }
+  .g-faint {
+    stroke: rgb(var(--rt-silver) / 0.3);
+    stroke-width: 1;
+  }
+  .g-warm {
+    stroke: rgb(var(--rt-candle));
+    stroke-width: 1.4;
+    fill: rgb(var(--rt-candle) / 0.25) !important;
+    filter: drop-shadow(0 0 5px rgb(var(--rt-candle) / 0.8));
+  }
+  .g-dots {
+    stroke: rgb(var(--rt-silver) / 0.7);
+    stroke-width: 3.2;
+    stroke-dasharray: 0 7;
+  }
+  .rt-opt__label {
+    font-size: 0.95rem;
+    line-height: 1.35;
+    padding-inline: 0.5rem;
+    transition: color var(--dur-2);
+  }
+
+  .rt-opt:hover .rt-opt__frame,
+  .rt-opt:focus-visible .rt-opt__frame {
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.8), rgb(134 104 58 / 0.3) 50%, rgb(244 226 180 / 0.6));
+  }
+  .rt-opt:hover .rt-opt__img,
+  .rt-opt:hover .rt-opt__ph,
+  .rt-opt:focus-visible .rt-opt__img,
+  .rt-opt:focus-visible .rt-opt__ph {
+    filter: brightness(1.08);
+    transform: scale(1.025);
+  }
+  .rt-opt:hover .rt-opt__label,
+  .rt-opt:focus-visible .rt-opt__label {
+    color: var(--ink-1);
+  }
+  .rt-opt:hover {
+    transform: translateY(-4px);
+  }
+  .rt-opt:focus-visible {
+    outline: none;
+  }
+  .rt-opt:focus-visible .rt-opt__frame {
+    outline: 1px solid var(--gold-hi);
+    outline-offset: 4px;
+  }
+  /* a choice made: the chosen card takes the candle light, the other two sink into the dusk */
+  .rt-step.is-chosen .rt-opt {
+    pointer-events: none;
+  }
+  .rt-step.is-chosen .rt-opt:not(.is-picked) {
+    opacity: 0.18;
+    filter: blur(1px) saturate(0.4);
+    transform: translateY(6px);
+  }
+  .rt-opt.is-picked {
+    transform: translateY(-6px);
+  }
+  .rt-opt.is-picked .rt-opt__frame {
+    background: linear-gradient(160deg, #f8e8bf, rgb(217 182 117 / 0.6) 50%, #f4e2b4);
+    filter: drop-shadow(0 0 18px rgb(var(--rt-candle) / 0.45));
+  }
+  .rt-opt.is-picked .rt-opt__label {
+    color: var(--gold-hi);
+  }
+
+  /* the dark between the last choice and the Totem */
+  .rt__dark {
+    --kk: calc(var(--k) - 0.4px);
+    position: absolute;
+    inset: 1px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: radial-gradient(70% 60% at 50% 50%, #0a0c13, #030406);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  /* the dark is not still: a faint slate light breathes in it */
+  .rt__dark::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(55% 45% at 50% 55%, rgb(76 91 122 / 0.16), transparent 75%);
+    animation: rt-dark-breathe 3.2s ease-in-out infinite;
+  }
+  @keyframes rt-dark-breathe {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  .rt__dark-fx {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .rt__dark p {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: clamp(1.25rem, 3vw, 2.25rem);
+    text-align: center;
+    color: var(--ink-3);
+    font-size: 0.95rem;
+    letter-spacing: 0.06em;
+    opacity: 0;
+  }
+  /* a candle just put out: the wick glows, then fades to nothing */
+  .rt-candle.is-ember .rt-candle__wick {
+    animation: rt-ember-out 1.9s ease-out forwards;
+  }
+  @keyframes rt-ember-out {
+    0% {
+      stroke: rgb(255 170 90);
+      filter: drop-shadow(0 0 3px rgb(255 150 70));
+    }
+    60% {
+      stroke: rgb(200 110 60 / 0.7);
+      filter: drop-shadow(0 0 1.5px rgb(200 100 50 / 0.6));
+    }
+    100% {
+      stroke: var(--gold-line);
+      filter: none;
+    }
+  }
+
+  /* the reveal: the Totem in its mist, the card beside it */
+  .rt-reveal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1.5rem, 3.5vw, 3.5rem);
+  }
+  .rt-reveal[hidden] {
+    display: none;
+  }
+  /* no transform, filter, opacity or isolation here: the picture must blend with the altar itself */
+  .rt-totem {
+    position: relative;
+    aspect-ratio: 1;
+    max-width: 600px;
+    width: 100%;
+    justify-self: center;
+  }
+  .rt-totem__mist {
+    position: absolute;
+    inset: -8%;
+    width: 116%;
+    height: 116%;
+    pointer-events: none;
+    /* the mist fades out before the canvas ends, so its edge never shows */
+    -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  }
+  .rt-totem__glow {
+    position: absolute;
+    inset: 14%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(var(--rt-silver) / 0.16), rgb(120 140 180 / 0.06) 55%, transparent);
+    filter: blur(18px);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .rt-totem__beast {
+    position: absolute;
+    inset: 2%;
+  }
+  .rt-totem__beast :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    mix-blend-mode: screen;
+    /* the black square of the picture is already gone in screen blend; the mask only softens its far edges */
+    -webkit-mask-image: radial-gradient(closest-side, #000 58%, rgb(0 0 0 / 0.6) 78%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 58%, rgb(0 0 0 / 0.6) 78%, transparent 100%);
+  }
+  .rt-totem__beast :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .rt-totem.is-breathing .rt-totem__glow {
+    opacity: 1;
+    animation: rt-breathe 6.5s ease-in-out infinite;
+  }
+  .rt-totem.is-breathing .rt-totem__beast :global(img),
+  .rt-totem.is-breathing .rt-totem__beast :global(svg) {
+    animation: rt-breathe-beast 6.5s ease-in-out infinite;
+  }
+  @keyframes rt-breathe {
+    0%,
+    100% {
+      opacity: 0.7;
+      transform: scale(0.96);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.04);
+    }
+  }
+  @keyframes rt-breathe-beast {
+    0%,
+    100% {
+      filter: brightness(0.94);
+      transform: translateY(0);
+    }
+    50% {
+      filter: brightness(1.1);
+      transform: translateY(-0.8%);
+    }
+  }
+  :global(.rt-ghost .t-body) {
+    stroke: rgb(226 234 246 / 0.85);
+    stroke-width: 0.55;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  :global(.rt-ghost .t-detail) {
+    fill: none;
+    stroke: rgb(226 234 246 / 0.7);
+    stroke-width: 0.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  :global(.rt-ghost .t-tube-edge),
+  :global(.rt-ghost .t-tube-core),
+  :global(.rt-ghost .t-tube-sheen) {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  :global(.rt-ghost .t-tube-edge) {
+    stroke: rgb(226 234 246 / 0.85);
+  }
+  :global(.rt-ghost .t-tube-core) {
+    stroke: #121724;
+  }
+  :global(.rt-ghost .t-tube-sheen) {
+    stroke: rgb(210 222 244 / 0.2);
+  }
+  :global(.rt-ghost .t-halo) {
+    fill: none;
+    stroke: rgb(170 190 228 / 0.45);
+    stroke-width: 2.4;
+    filter: blur(2.4px);
+  }
+
+  /* the card: name and shade, manner, four facets, two shades, the path and the way back */
+  .rt-card {
+    --k: 14px;
+    --pad: clamp(1.25rem, 2.2vw, 1.9rem);
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.44), rgb(134 104 58 / 0.14) 50%, rgb(244 226 180 / 0.3));
+  }
+  .rt-card::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(90% 40% at 20% 0%, rgb(var(--rt-silver) / 0.07), transparent 70%),
+      linear-gradient(172deg, rgb(19 23 34 / 0.98), rgb(8 9 14 / 0.98));
+  }
+  .rt-card > * {
+    margin-inline: var(--pad);
+    padding-block: calc(var(--pad) * 0.8);
+  }
+  .rt-card > * + * {
+    border-top: 1px solid var(--gold-faint);
+  }
+  .rt-card > :first-child {
+    padding-top: var(--pad);
+  }
+  .rt-card > :last-child {
+    padding-bottom: var(--pad);
+  }
+  .rt-card__head {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .rt-card__name {
+    font-size: var(--fs-d3);
+    line-height: 1;
+    outline: none;
+  }
+  /* the shade: a quiet line of tracked capitals in muted gold, a hairline before it */
+  .rt-card__shade {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: rgb(217 182 117 / 0.85);
+  }
+  .rt-card__shade::before {
+    content: '';
+    width: 1.4rem;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold));
+  }
+  .rt-card__manner {
+    margin-top: 0.65rem;
+    max-width: 30rem;
+    color: var(--ink-2);
+    line-height: 1.55;
+  }
+  .rt-card__facets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.1rem 1.6rem;
+    margin: 0;
+  }
+  .rt-card__facets > div {
+    display: grid;
+    align-content: start;
+    gap: 0.3rem;
+  }
+  .rt-card__facets dt,
+  .rt-card__label {
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .rt-card__label {
+    color: var(--ink-3);
+  }
+  .rt-card__facets .is-price dt {
+    color: #d9a092;
+  }
+  .rt-card__facets dd {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .rt-card__shades {
+    display: grid;
+    gap: 0.7rem;
+  }
+  .rt-card__pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .rt-shade {
+    --k: 8px;
+    display: grid;
+    align-content: start;
+    gap: 0.25rem;
+    padding: 0.75rem 0.9rem 0.8rem;
+    clip-path: polygon(var(--k) 0, 100% 0, 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, 0 100%, 0 var(--k));
+    box-shadow: inset 0 0 0 1px rgb(217 182 117 / 0.08);
+    color: var(--ink-3);
+  }
+  .rt-shade b {
+    font-weight: 500;
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+  .rt-shade span {
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+  .rt-shade small {
+    margin-top: 0.15rem;
+    font-size: 0.7rem;
+    color: var(--ink-3);
+    opacity: 0.75;
+  }
+  .rt-shade.is-mine {
+    background: linear-gradient(160deg, rgb(217 182 117 / 0.1), rgb(217 182 117 / 0.02));
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+    color: var(--ink-1);
+  }
+  .rt-shade.is-mine b {
+    color: var(--gold-hi);
+  }
+
+  .rt-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.25rem;
+  }
+  .rt-path {
+    display: grid;
+    gap: 0.55rem;
+  }
+  .rt-path[hidden] {
+    display: none;
+  }
+  .rt-path__list {
+    display: flex;
+    gap: 0.4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .rt-path__list :global(li) {
+    --k: 6px;
+    position: relative;
+    width: 42px;
+    height: 42px;
+    padding: 1px;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gold-line);
+  }
+  .rt-path__list :global(li > *) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    clip-path: inherit;
+    background: #0b0d14;
+  }
+  .rt-path__list :global(svg path) {
+    fill: none;
+    stroke: rgb(var(--rt-silver) / 0.8);
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .rt-path__list :global(svg .g-warm) {
+    stroke: rgb(var(--rt-candle));
+  }
+  .rt-path__list :global(svg .g-dots) {
+    stroke-width: 2;
+    stroke-dasharray: 0 5;
+  }
+
+  .rt__again {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.62rem 1.15rem;
+    border-radius: 3px;
+    color: var(--gold-hi);
+    font-size: 0.88rem;
+    background: rgb(7 8 13 / 0.6);
+    box-shadow: inset 0 0 0 1px rgb(244 226 180 / 0.45);
+    transition: box-shadow var(--dur-2);
+  }
+  .rt__again svg {
+    width: 14px;
+    height: 14px;
+  }
+  .rt__again path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .rt__again:hover,
+  .rt__again:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+
+  /* the bestiary, folded under the altar */
+  .rt-book {
+    margin-top: clamp(1.25rem, 2.4vw, 2rem);
+    padding-top: clamp(1rem, 2vw, 1.4rem);
+    border-top: 1px solid var(--gold-faint);
+  }
+  .rt-book__toggle {
+    --k: 9px;
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 46px;
+    padding: 0.55rem 1rem 0.55rem 1.15rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gold-line);
+    color: var(--ink-1);
+    font-size: 0.92rem;
+    transition: background 0.4s;
+  }
+  .rt-book__toggle::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(172deg, #161a26, #0a0b11);
+  }
+  .rt-book__toggle:hover,
+  .rt-book__toggle:focus-visible,
+  .rt-book__toggle[aria-expanded='true'] {
+    background: linear-gradient(160deg, rgb(244 226 180 / 0.7), rgb(134 104 58 / 0.3) 50%, rgb(244 226 180 / 0.5));
+    outline: none;
+  }
+  .rt-book__count {
+    color: var(--gold);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .rt-book__pips {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .rt-book__pips i {
+    width: 5px;
+    height: 5px;
+    transform: rotate(45deg);
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+    transition:
+      background-color 0.5s,
+      box-shadow 0.5s;
+  }
+  .rt-book__pips i.is-on {
+    background: var(--gold);
+    box-shadow: 0 0 5px rgb(var(--rt-candle) / 0.55);
+  }
+  .rt-book__chev {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.4s var(--ease-out);
+  }
+  .rt-book__chev path {
+    fill: none;
+    stroke: var(--gold-hi);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .rt-book__toggle[aria-expanded='true'] .rt-book__chev {
+    transform: rotate(180deg);
+  }
+  .rt-book__panel {
+    overflow: hidden;
+  }
+  .rt-book__list {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.7rem;
+    list-style: none;
+    margin: 0;
+    padding: 1rem 0 0;
+  }
+  .rt-slot {
+    --k: 10px;
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.6rem 0.6rem 0.75rem;
+    text-align: left;
+    clip-path: polygon(var(--k) 0, 100% 0, 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, 0 100%, 0 var(--k));
+    background: rgb(255 255 255 / 0.012);
+    box-shadow: inset 0 0 0 1px var(--gold-faint);
+    transition:
+      background-color 0.5s,
+      box-shadow 0.5s,
+      transform 0.4s var(--ease-out);
+  }
+  .rt-slot:disabled {
+    cursor: default;
+  }
+  .rt-slot:not(:disabled):hover,
+  .rt-slot:not(:disabled):focus-visible {
+    transform: translateY(-2px);
+    box-shadow: inset 0 0 0 1px var(--gold);
+    outline: none;
+  }
+  .rt-slot.is-found {
+    background: linear-gradient(160deg, rgb(200 210 228 / 0.06), rgb(217 182 117 / 0.02));
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+  }
+  .rt-slot__art {
+    position: relative;
+    display: block;
+    aspect-ratio: 1;
+  }
+  .rt-slot__art img,
+  .rt-slot__art svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    mix-blend-mode: screen;
+    overflow: visible;
+  }
+  .rt-slot__art img {
+    -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 60%, transparent 100%);
+  }
+  .rt-slot__art .t-body {
+    fill: rgb(var(--rt-silver) / 0.08);
+    stroke: rgb(var(--rt-silver) / 0.75);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  .rt-slot__art .t-detail {
+    fill: none;
+    stroke: rgb(var(--rt-silver) / 0.6);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .rt-slot__art .t-tube-edge,
+  .rt-slot__art .t-tube-core {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .rt-slot__art .t-tube-edge {
+    stroke: rgb(var(--rt-silver) / 0.7);
+  }
+  .rt-slot__art .t-tube-core {
+    stroke: #121622;
+  }
+  .rt-slot:not(.is-found) .rt-slot__art > * {
+    opacity: 0.14;
+    filter: blur(1.5px) grayscale(1);
+  }
+  .rt-slot__body {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0.15rem 0.4rem;
+  }
+  .rt-slot__body b {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.2rem;
+    line-height: 1.1;
+    color: var(--ink-3);
+  }
+  .rt-slot.is-found .rt-slot__body b {
+    color: var(--ink-1);
+  }
+  .rt-slot__marks {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .rt-slot__marks i {
+    width: 6px;
+    height: 6px;
+    transform: rotate(45deg);
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+  }
+  .rt-slot__marks i.is-on {
+    background: var(--gold);
+    box-shadow: 0 0 6px rgb(var(--rt-candle) / 0.6);
+  }
+  .rt-slot__text {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    color: var(--ink-3);
+  }
+  .rt-slot.is-found .rt-slot__text {
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 1100px) {
+    .rt-book__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 900px) {
+    .rt-reveal {
+      grid-template-columns: 1fr;
+    }
+    .rt-totem {
+      max-width: 440px;
+    }
+  }
+  .rt-swipe {
+    display: none;
+  }
+
+  /* phones: the three cards become a row to swipe through, the active one standing in the middle,
+     its neighbours smaller and dimmer at both sides */
+  @media (max-width: 640px) {
+    .rt__bar {
+      align-items: flex-start;
+    }
+    .rt-step {
+      --card: 64%;
+      --gap: 0.75rem;
+      display: flex;
+      gap: var(--gap);
+      margin: -0.75rem calc(-1 * clamp(1rem, 2.4vw, 2rem)) 0;
+      padding: 0.75rem 0 0.4rem;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+    }
+    .rt-step::-webkit-scrollbar {
+      display: none;
+    }
+    /* room at both ends, so the first and the last card can stand in the middle too */
+    .rt-step::before,
+    .rt-step::after {
+      content: '';
+      flex: 0 0 calc((100% - var(--card)) / 2 - var(--gap));
+    }
+    .rt-opt {
+      flex: 0 0 var(--card);
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+      transition:
+        transform 0.6s var(--ease-out),
+        scale 0.5s var(--ease-out),
+        opacity 0.5s,
+        filter 0.5s;
+    }
+    .rt-step:not(.is-chosen) .rt-opt:not(.is-active) {
+      scale: 0.88;
+      opacity: 0.6;
+    }
+    .rt-opt:hover {
+      transform: none;
+    }
+
+    .rt-swipe {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.9rem;
+      margin-top: 0.5rem;
+    }
+    .rt-swipe__arrow {
+      --k: 8px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      isolation: isolate;
+      color: var(--gold-hi);
+      transition: opacity 0.4s;
+    }
+    /* faceted: the gold edge a layer under the body */
+    .rt-swipe__arrow::before,
+    .rt-swipe__arrow::after {
+      content: '';
+      position: absolute;
+      clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    }
+    .rt-swipe__arrow::before {
+      --kk: var(--k);
+      inset: 4px;
+      z-index: -2;
+      background: linear-gradient(180deg, #f6dfa8 0%, #8c6f3e 50%, #e9c98a 100%);
+      opacity: 0.6;
+    }
+    .rt-swipe__arrow::after {
+      --kk: calc(var(--k) - 0.4px);
+      inset: 5px;
+      z-index: -1;
+      background: linear-gradient(180deg, #151a29, #090b13);
+    }
+    .rt-swipe__arrow svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .rt-swipe__arrow:disabled {
+      opacity: 0.28;
+    }
+    .rt-swipe__dots {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+    .rt-swipe__dots i {
+      width: 6px;
+      height: 6px;
+      background: rgb(244 226 180 / 0.3);
+      transform: rotate(45deg);
+      transition:
+        background 0.4s,
+        scale 0.4s var(--ease-out),
+        box-shadow 0.4s;
+    }
+    .rt-swipe__dots i.is-on {
+      background: var(--gold-hi);
+      scale: 1.4;
+      box-shadow: 0 0 8px rgb(244 226 180 / 0.55);
+    }
+    .rt-reveal {
+      gap: 0.5rem;
+    }
+    .rt-card {
+      --pad: 1.15rem;
+    }
+    .rt-card__facets,
+    .rt-card__pair {
+      grid-template-columns: 1fr;
+    }
+    .rt-card__facets {
+      gap: 0.95rem;
+    }
+    .rt-book__toggle {
+      width: 100%;
+      gap: 0.7rem;
+    }
+    .rt-book__pips {
+      margin-left: auto;
+      gap: 2px;
+    }
+    .rt-book__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .rt-slot {
+      padding: 0.45rem 0.45rem 0.6rem;
+    }
+    .rt-slot__body b {
+      font-size: 1.05rem;
+    }
+    .rt-slot__text {
+      font-size: 0.74rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rt-candle.is-lit .rt-candle__flame,
+    .rt-candle.is-now .rt-candle__wick,
+    .rt__dark::before,
+    .rt-totem.is-breathing .rt-totem__glow,
+    .rt-totem.is-breathing .rt-totem__beast :global(img),
+    .rt-totem.is-breathing .rt-totem__beast :global(svg) {
+      animation: none;
+    }
+    .rt-opt,
+    .rt-opt:hover,
+    .rt-opt.is-picked,
+    .rt-step.is-chosen .rt-opt:not(.is-picked) {
+      transform: none;
+    }
+    .rt-step.is-chosen .rt-opt:not(.is-picked) {
+      filter: none;
+    }
+    .rt-opt:hover .rt-opt__img,
+    .rt-opt:hover .rt-opt__ph {
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  import { initRite } from '~/scripts/world/twain-rite';
+  document.querySelectorAll<HTMLElement>('[data-rite]').forEach(initRite);
+</script>

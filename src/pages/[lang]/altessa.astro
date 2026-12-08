@@ -1,0 +1,53 @@
+---
+import Base from '~/layouts/Base.astro';
+import WorldHero from '~/components/world/WorldHero.astro';
+import Sails from '~/components/world/altessa/Sails.astro';
+import Hold from '~/components/world/altessa/Hold.astro';
+import Archipelago from '~/components/world/altessa/Archipelago.astro';
+import Binding from '~/components/world/altessa/Binding.astro';
+import Staves from '~/components/world/altessa/Staves.astro';
+import WorldFaces from '~/components/world/WorldFaces.astro';
+import WorldCycle from '~/components/world/WorldCycle.astro';
+import WorldNext from '~/components/world/WorldNext.astro';
+import { locales, t, url, worldName, type Locale } from '~/i18n';
+import { worlds, worldBySlug } from '~/data/worlds';
+import { cycleByWorld } from '~/data/books';
+
+export function getStaticPaths() {
+  return locales.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Locale;
+const d = t(lang);
+const p = d.pages.altessa;
+const world = worldBySlug.altessa;
+// the next world in the order of the weave
+const next = worlds[(worlds.indexOf(world) + 1) % worlds.length];
+---
+
+<Base lang={lang} title={worldName(lang, world.slug)} description={p.meta.description} tint={world.accent} theme="altessa">
+  <WorldHero lang={lang} world={world} will={d.worlds.altessa.will} line={p.hero.line} />
+  <Sails {...p.sails} />
+  <Hold {...p.hold} />
+  <Archipelago {...p.archipelago} />
+  <Binding {...p.binding} lang={lang} />
+  <Staves {...p.staves} lang={lang} />
+  <WorldFaces lang={lang} world="altessa" title={p.faces.title} lead={p.faces.lead} people={p.faces.people} />
+  <WorldCycle
+    lang={lang}
+    cycle={cycleByWorld.altessa}
+    plot={p.cycle.plot}
+    blurbs={p.cycle.books.map((b) => b.blurb)}
+    read={p.cycle.read}
+    stores={p.cycle.stores}
+    bookWord={p.cycle.book}
+    accent={world.accent}
+  />
+  <WorldNext lang={lang} world={next} line={d.worlds[next.slug].line} label={p.next.label} href={url(lang, next.slug)} />
+</Base>
+
+<script>
+  // the world's own sky behind the page (layouts/Base.astro draws the canvas)
+  import { initAltessaBg } from '~/scripts/world/altessa-bg';
+  const sky = document.querySelector<HTMLCanvasElement>('[data-worldbg="altessa"]');
+  if (sky) initAltessaBg(sky);
+</script>

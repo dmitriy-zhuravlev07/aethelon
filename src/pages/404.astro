@@ -1,0 +1,308 @@
+---
+/**
+ * The 404: the page fell through a Scar. "4 ✦ 4" in gold, the middle digit is the emblem of five shards drifting apart
+ * as at the Break; under it a line, the way home and the five worlds.
+ * Static hosting serves this one file for every address, so it carries all three languages and picks one in the
+ * browser: from the address (/uk/…, /ru/…), else from the browser's language, else English.
+ */
+import Base from '~/layouts/Base.astro';
+import Logo from '~/components/Logo.astro';
+import CrystalButton from '~/components/CrystalButton.astro';
+import { locales, t, url, worldName } from '~/i18n';
+import { worlds } from '~/data/worlds';
+
+const en = t('en');
+const nf = en.notFound;
+// every language's words, for the script below
+const text = Object.fromEntries(
+  locales.map((l) => {
+    const d = t(l);
+    return [
+      l,
+      {
+        ...d.notFound,
+        site: d.meta.siteName,
+        logo: d.nav.logo,
+        logoTop: d.nav.logoTop,
+        logoMain: d.nav.logoMain,
+        worldNames: Object.fromEntries(worlds.map((w) => [w.slug, worldName(l, w.slug)])),
+      },
+    ];
+  }),
+);
+
+// the emblem, the same five shards as the logo, drawn around the centre of a 32 × 32 box
+const C = 16;
+const shards = Array.from({ length: 5 }, (_, k) => {
+  const a = ((-90 + k * 72) * Math.PI) / 180;
+  const ux = Math.cos(a);
+  const uy = Math.sin(a);
+  const P = (r: number, o: number) => `${(C + ux * r - uy * o).toFixed(2)},${(C + uy * r + ux * o).toFixed(2)}`;
+  return { points: [P(3.6, 0), P(7.6, 2.3), P(14.6, 0), P(8.4, -1.9)].join(' '), dx: ux, dy: uy, k };
+});
+---
+
+<Base lang="en" title={nf.meta} bare>
+  <section class="nf" data-nf data-text={JSON.stringify(text)}>
+    <div class="nf__logo">
+      <Logo label={en.nav.logo} href={url('en')} lang="en" place="404" />
+    </div>
+
+    <div class="nf__code" aria-hidden="true">
+      <span class="nf__d display">4</span>
+      <span class="nf__mark">
+        <svg viewBox="-4 -4 40 40">
+          <defs>
+            <linearGradient id="nf-gold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fbe7b5"></stop>
+              <stop offset="0.55" stop-color="#d7b26c"></stop>
+              <stop offset="1" stop-color="#9c7a41"></stop>
+            </linearGradient>
+            <radialGradient id="nf-glow">
+              <stop offset="0" stop-color="#fff6e2" stop-opacity="0.9"></stop>
+              <stop offset="1" stop-color="#d7b26c" stop-opacity="0"></stop>
+            </radialGradient>
+          </defs>
+          <!-- the Source's ring, torn open -->
+          <g class="nf__ring">
+            <path d="M16 1.2 A14.8 14.8 0 0 1 30.4 12.6" />
+            <path d="M30.6 18.4 A14.8 14.8 0 0 1 18.6 30.6" />
+            <path d="M12.4 30.4 A14.8 14.8 0 0 1 1.4 18.8" />
+            <path d="M1.5 12.2 A14.8 14.8 0 0 1 10.8 2.1" />
+          </g>
+          <circle class="nf__glow" cx="16" cy="16" r="6" fill="url(#nf-glow)"></circle>
+          {shards.map((s) => <polygon class="nf__shard" points={s.points} fill="url(#nf-gold)" style={`--dx:${s.dx.toFixed(3)};--dy:${s.dy.toFixed(3)};--k:${s.k}`} />)}
+          <rect class="nf__core" x="14.6" y="14.6" width="2.8" height="2.8" transform="rotate(45 16 16)" fill="#fff6e2"></rect>
+        </svg>
+      </span>
+      <span class="nf__d display">4</span>
+    </div>
+
+    <h1 class="nf__title display" data-nf-t="title">{nf.title}</h1>
+    <p class="nf__text" data-nf-t="text">{nf.text}</p>
+
+    <div class="nf__home" data-nf-home>
+      <CrystalButton href={url('en')}>{nf.home}</CrystalButton>
+    </div>
+
+    <p class="nf__label" data-nf-t="worlds">{nf.worlds}</p>
+    <ul class="nf__worlds">
+      {
+        worlds.map((w) => (
+          <li>
+            <a href={url('en', w.slug)} data-world={w.slug} style={`--c:${w.accent}`} data-cursor-color={w.accent}>
+              <i aria-hidden="true" />
+              <span>{worldName('en', w.slug)}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .nf {
+    position: relative;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.1rem;
+    padding: 6rem var(--gutter) 4rem;
+    text-align: center;
+  }
+  .nf__logo {
+    position: absolute;
+    top: 1.5rem;
+    left: var(--gutter);
+  }
+
+  /* 4 ✦ 4 */
+  .nf__code {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.4rem, 2vw, 1.4rem);
+    margin-bottom: 0.5rem;
+    line-height: 0.8;
+  }
+  .nf__d {
+    font-size: clamp(7rem, 4rem + 14vw, 15rem);
+    font-weight: 500;
+    background: var(--gilt);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 30px rgb(246 223 168 / 0.18));
+  }
+  /* the emblem stands where a zero would: on the digits' visual centre, a little below the line box's */
+  .nf__mark {
+    width: clamp(6.5rem, 4rem + 12.5vw, 14rem);
+    aspect-ratio: 1;
+    translate: 0 9%;
+  }
+  .nf__mark svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .nf__ring {
+    fill: none;
+    stroke: var(--gold-line);
+    stroke-width: 0.35;
+    transform-origin: 16px 16px;
+    animation: nf-turn 60s linear infinite;
+  }
+  /* the shards drift apart from the core and back, each a little out of step */
+  .nf__shard {
+    filter: drop-shadow(0 0 1.2px rgb(246 223 168 / 0.5));
+    animation: nf-drift 7s ease-in-out infinite alternate;
+    animation-delay: calc(var(--k) * -1.3s);
+  }
+  .nf__core {
+    transform-origin: 16px 16px;
+    animation: nf-pulse 3.5s ease-in-out infinite;
+  }
+  .nf__glow {
+    animation: nf-glow 3.5s ease-in-out infinite;
+  }
+  @keyframes nf-drift {
+    from {
+      transform: translate(0, 0);
+    }
+    to {
+      transform: translate(calc(var(--dx) * 2.2px), calc(var(--dy) * 2.2px));
+    }
+  }
+  @keyframes nf-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes nf-pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+  @keyframes nf-glow {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .nf__title {
+    max-width: 18em;
+    font-size: var(--fs-d3);
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .nf__text {
+    max-width: 32rem;
+    color: var(--ink-2);
+    font-size: var(--fs-lead);
+    text-wrap: balance;
+  }
+  .nf__home {
+    margin-top: 1rem;
+  }
+  .nf__label {
+    margin-top: 2.25rem;
+    font-size: 0.85rem;
+    color: var(--ink-3);
+  }
+  .nf__worlds {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.75rem;
+  }
+  .nf__worlds a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.4rem 0;
+    font-family: var(--font-caps);
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    transition: color var(--dur-2);
+  }
+  .nf__worlds i {
+    width: 6px;
+    height: 6px;
+    background: var(--c);
+    box-shadow: 0 0 8px var(--c);
+    transform: rotate(45deg);
+    transition: transform var(--dur-3) var(--ease-snap);
+  }
+  .nf__worlds a:hover,
+  .nf__worlds a:focus-visible {
+    color: var(--ink-1);
+  }
+  .nf__worlds a:hover i,
+  .nf__worlds a:focus-visible i {
+    transform: rotate(45deg) scale(1.6);
+  }
+
+  @media (max-width: 640px) {
+    .nf__logo {
+      left: 50%;
+      translate: -50% 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nf__ring,
+    .nf__shard,
+    .nf__core,
+    .nf__glow {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  type Words = {
+    meta: string;
+    title: string;
+    text: string;
+    home: string;
+    worlds: string;
+    site: string;
+    logo: string;
+    logoTop: string;
+    logoMain: string;
+    worldNames: Record<string, string>;
+  };
+  const root = document.querySelector<HTMLElement>('[data-nf]');
+  if (root) {
+    const all = JSON.parse(root.dataset.text!) as Record<string, Words>;
+    // the language: from the address, else from the browser, else English
+    const fromPath = location.pathname.split('/').filter(Boolean)[0];
+    const fromBrowser = (navigator.language || '').slice(0, 2);
+    const lang = all[fromPath] ? fromPath : all[fromBrowser] ? fromBrowser : 'en';
+    const w = all[lang];
+    if (lang !== 'en') {
+      document.documentElement.lang = lang;
+      root.querySelectorAll<HTMLElement>('[data-nf-t]').forEach((el) => (el.textContent = w[el.dataset.nfT as 'title']));
+      root.querySelector('[data-nf-home] .cbtn__text')!.textContent = w.home;
+      root.querySelectorAll<HTMLAnchorElement>('[data-world]').forEach((a) => {
+        a.href = `/${lang}/${a.dataset.world}/`;
+        a.querySelector('span')!.textContent = w.worldNames[a.dataset.world!];
+      });
+      const logo = root.querySelector<HTMLAnchorElement>('.logo');
+      if (logo) {
+        logo.setAttribute('aria-label', w.logo);
+        root.querySelector('.logo__pre')!.textContent = w.logoTop;
+        root.querySelector('.logo__main')!.textContent = w.logoMain;
+      }
+    }
+    document.title = `${w.meta} · ${w.site}`;
+    // every way out leads to the reader's own language
+    root.querySelectorAll<HTMLAnchorElement>('.logo, [data-nf-home] a').forEach((a) => (a.href = `/${lang}/`));
+  }
+</script>

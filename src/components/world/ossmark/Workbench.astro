@@ -1,0 +1,1301 @@
+---
+/** The Workbench mini-game. Logic in scripts/world/workbench.ts; this file is the bench itself. */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import { GLYPH, NUMERALS, type PartId } from '~/scripts/world/glyphs';
+import Device from './Device.astro';
+import { byName } from '~/data/art';
+
+interface Props {
+  t: {
+    title: string;
+    lead: string;
+    pressure: string;
+    rhythm: string;
+    pressureSteps: string[];
+    rhythmSteps: string[];
+    ignite: string;
+    clear: string;
+    again: string;
+    journal: string;
+    empty: string;
+    pick: string;
+    drawer: string;
+    sheet: string;
+    stalled: string;
+    burst: string;
+    reject: string;
+    patent: string;
+    socket: string;
+    socketEmpty: string;
+    parts: Record<string, string>;
+    blueprints: { id: string; name: string; note: string; done: string }[];
+    inventions: string[];
+    defects: string[];
+  };
+}
+const { t } = Astro.props;
+const parts = Object.keys(GLYPH) as PartId[];
+
+// the author's part pictures, when they exist
+const files = byName(import.meta.glob<ImageMetadata>('../../../assets/workbench/*.{png,webp}', { eager: true, import: 'default' }));
+const art: Partial<Record<PartId, string>> = {};
+for (const p of parts) {
+  const f = files[p];
+  if (f) art[p] = (await getImage({ src: f, width: 192, format: 'webp' })).src;
+}
+const levers = [
+  { key: 'pressure', label: t.pressure, steps: t.pressureSteps },
+  { key: 'rhythm', label: t.rhythm, steps: t.rhythmSteps },
+];
+---
+
+<section class="wb wrap" data-wb data-text={JSON.stringify(t)} data-art={JSON.stringify(art)}>
+  <header class="wb__head">
+    <h2 class="display d2" data-reveal>{t.title}</h2>
+    <p class="wb__lead" data-reveal data-reveal-delay="0.08">{t.lead}</p>
+  </header>
+
+  <div class="wb__bench" data-bench data-reveal>
+    <div class="wb__tabs" role="tablist">
+      {
+        t.blueprints.map((b, i) => (
+          <button type="button" role="tab" class="wb__tab" data-bp={b.id} aria-selected={i === 0 ? 'true' : 'false'} aria-controls="wb-sheet" tabindex={i === 0 ? 0 : -1}>
+            <span class="wb__num display">{NUMERALS[i]}</span>
+            <span>{b.name}</span>
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="wb__main">
+      <!-- the sheet and the parts drawer, kept together so both stay on screen on phones -->
+      <div class="wb__work">
+        <div class="wb__sheet" id="wb-sheet" role="tabpanel">
+          <svg data-sheet viewBox="0 30 600 320" role="group" aria-label={t.sheet}></svg>
+          <div class="wb__results" data-result-box>
+            <div class="wb__made" aria-hidden="true">
+              <span class="wb__made-glow"></span>
+              <Device kind="arc" data-result="arc" />
+              <Device kind="lift" data-result="lift" />
+              <Device kind="vein" data-result="vein" />
+              <Device kind="invention" data-result="invention" />
+              <Device kind="reject" data-result="reject" />
+            </div>
+            <p class="wb__caption" data-caption></p>
+            <button type="button" class="wb__again" data-again>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8 A5 5 0 1 1 11.5 4.5 M13 2.5 V5.5 H10"></path></svg>
+              {t.again}
+            </button>
+          </div>
+          <div class="wb__title">
+            <span class="wb__title-num display" data-sheet-num>I</span>
+            <span>
+              <small>{t.sheet}</small>
+              <b data-sheet-name></b>
+            </span>
+          </div>
+          <p class="wb__note" data-note></p>
+        </div>
+        <div class="wb__drawer">
+          <p class="wb__label">{t.drawer}</p>
+          <ul class="wb__tray">
+            {
+              parts.map((p) => (
+                <li>
+                  <div class="wb__part" data-part={p} tabindex="0" role="button" aria-pressed="false" aria-label={t.parts[p]}>
+                    <span class="wb__part-art">
+                      {art[p] ? (
+                        <img src={art[p]} alt="" draggable="false" />
+                      ) : (
+                        <svg viewBox="-24 -24 48 48" aria-hidden="true">
+                          <path d={GLYPH[p]} />
+                        </svg>
+                      )}
+                    </span>
+                    <span class="wb__part-name">
+                      <svg viewBox="-24 -24 48 48" aria-hidden="true">
+                        <path d={GLYPH[p]} />
+                      </svg>
+                      {t.parts[p]}
+                    </span>
+                  </div>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+
+      <div class="wb__side">
+        {
+          levers.map((l) => (
+            <div class="wb-lever">
+              <span class="wb-lever__label">{l.label}</span>
+              <div class="wb-lever__track">
+                <input type="range" min="0" max="100" step="50" value="50" aria-label={l.label} {...{ [`data-${l.key}`]: '' }} />
+                <span class="wb-lever__fill" aria-hidden="true" />
+              </div>
+              <div class="wb-lever__steps">
+                {l.steps.map((s, i) => (
+                  <button type="button" data-step={String(i * 50)} tabindex="-1">
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))
+        }
+
+        <div class="wb__fire">
+          <button type="button" class="wb-ignite" data-ignite>
+            <svg class="wb-ignite__wheel" viewBox="-50 -50 100 100" aria-hidden="true">
+              <defs>
+                <linearGradient id="wb-brass" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#f6dfa8"></stop>
+                  <stop offset="0.5" stop-color="#8a6236"></stop>
+                  <stop offset="1" stop-color="#d6a462"></stop>
+                </linearGradient>
+              </defs>
+              <g class="wb-wheel__rot">
+                <circle r="40" fill="none" stroke="url(#wb-brass)" stroke-width="6"></circle>
+                <circle r="34" fill="none" stroke="rgb(214 164 98 / 0.35)" stroke-width="1"></circle>
+                {[0, 60, 120, 180, 240, 300].map((a) => (
+                  <path d="M0 -12 L0 -37" stroke="url(#wb-brass)" stroke-width="4" stroke-linecap="round" transform={`rotate(${a})`} />
+                ))}
+                {[30, 90, 150, 210, 270, 330].map((a) => (
+                  <circle cx="0" cy="-42" r="4" fill="url(#wb-brass)" transform={`rotate(${a})`} />
+                ))}
+              </g>
+              <circle r="13" fill="#1a120a" stroke="url(#wb-brass)" stroke-width="2"></circle>
+              <path class="wb-wheel__gem" d="M0 -8 L6 0 L0 8 L-6 0 Z"></path>
+            </svg>
+            <span>{t.ignite}</span>
+          </button>
+          <div class="wb__fire-side">
+            <p class="wb__msg" data-msg aria-live="polite"></p>
+            <button type="button" class="wb__clear" data-clear>{t.clear}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ledger">
+    <header class="ledger__head">
+      <h3 class="display ledger__title">{t.journal}</h3>
+      <span class="ledger__count" data-count></span>
+    </header>
+    <ul class="ledger__list" data-journal>
+      <li class="ledger__empty" data-empty>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4 H17 Q19 4 19 6 V20 H7 Q5 20 5 18 Z M8 8 H16 M8 12 H16 M8 16 H13"></path></svg>
+        {t.empty}
+      </li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  .wb {
+    padding-block: var(--section-y);
+  }
+  .wb__head {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 40rem;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+  }
+  .wb__lead {
+    color: var(--ink-2);
+    max-width: 34rem;
+  }
+
+  .wb__bench {
+    --k: 18px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    gap: 1.25rem;
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+  }
+  .wb__bench::before,
+  .wb__bench::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .wb__bench::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(244 212 162 / 0.45), rgb(138 98 54 / 0.14) 45%, rgb(244 212 162 / 0.32));
+  }
+  /* dark oiled wood */
+  .wb__bench::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(80% 60% at 40% 40%, rgb(227 148 69 / 0.06), transparent 70%),
+      linear-gradient(170deg, #1a1510, #0b0907);
+  }
+
+  .wb__tabs {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .wb__tab {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.6rem 1.1rem 0.65rem;
+    border-radius: 4px 4px 0 0;
+    color: var(--ink-3);
+    background: rgb(255 255 255 / 0.02);
+    box-shadow: inset 0 0 0 1px var(--gold-faint);
+    transition:
+      color var(--dur-2),
+      box-shadow var(--dur-2),
+      background-color var(--dur-2);
+  }
+  .wb__num {
+    font-size: 1.2rem;
+    color: var(--gold-lo);
+  }
+  .wb__tab:hover {
+    color: var(--ink-1);
+  }
+  .wb__tab[aria-selected='true'] {
+    color: #e4eefb;
+    background: #13284a;
+    box-shadow: inset 0 0 0 1px rgb(160 195 235 / 0.4);
+  }
+  .wb__tab[aria-selected='true'] .wb__num {
+    color: #cfe0f6;
+  }
+
+  .wb__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: start;
+    gap: 1.5rem;
+  }
+  /* on wide screens the wrapper steps aside: sheet left, controls right, the drawer across underneath */
+  .wb__work {
+    display: contents;
+  }
+  .wb__side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* the blueprint: cyan ink on deep blue paper with a title block */
+  .wb__sheet {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    border-radius: 0 4px 4px 4px;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 50% 40%, #173158, #0b1a33 75%),
+      #0b1a33;
+    box-shadow:
+      inset 0 0 0 1px rgb(160 195 235 / 0.3),
+      inset 0 0 0 7px #0b1a33,
+      inset 0 0 0 8px rgb(160 195 235 / 0.2),
+      0 24px 40px -20px rgb(0 0 0 / 0.8);
+  }
+  .wb__sheet svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+  }
+  .wb__sheet :global(.wb-grid line) {
+    stroke: rgb(160 195 235 / 0.06);
+    stroke-width: 1;
+  }
+  .wb__sheet :global(.wb-grid line.major) {
+    stroke: rgb(160 195 235 / 0.13);
+  }
+  .wb__sheet :global(.wb-device path),
+  .wb__sheet :global(.wb-device rect) {
+    fill: none;
+    stroke: rgb(214 232 252 / 0.8);
+    stroke-width: 1.3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    transition:
+      stroke 0.6s,
+      filter 0.6s;
+  }
+  .wb__sheet :global(.bp--dark) {
+    fill: rgb(214 232 252 / 0.04);
+  }
+  .wb__sheet :global(.bp--metal) {
+    fill: rgb(214 232 252 / 0.08);
+  }
+  .wb__sheet :global(.bp--line) {
+    stroke: rgb(214 232 252 / 0.45);
+    stroke-width: 1;
+  }
+  .wb__sheet :global(.bp--glass) {
+    stroke-dasharray: 3 3;
+  }
+  .wb__sheet :global(.bp--crystal) {
+    stroke: rgb(255 207 138 / 0.7);
+  }
+  .wb__sheet :global(.wb-free) {
+    stroke-dasharray: 6 8;
+  }
+  .wb__sheet :global(.wb-channel) {
+    fill: none;
+    stroke: rgb(214 232 252 / 0.14);
+    stroke-width: 1.5;
+    stroke-dasharray: 2 6;
+  }
+  .wb__sheet :global(.wb-flow) {
+    fill: none;
+    stroke: #ffcf8a;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 6px #e39445);
+  }
+  .wb__sheet :global(.wb-socket) {
+    cursor: pointer;
+    outline: none;
+  }
+  .wb__sheet :global(.wb-socket__halo) {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 2;
+    transition: stroke 0.25s;
+  }
+  .wb__sheet :global(.wb-socket__ring) {
+    fill: rgb(11 26 51 / 0.9);
+    stroke: rgb(214 232 252 / 0.55);
+    stroke-width: 1.2;
+    stroke-dasharray: 3 4;
+    transition:
+      stroke 0.3s,
+      fill 0.3s;
+  }
+  .wb__sheet :global(.wb-socket__hint) {
+    fill: none;
+    stroke: rgb(214 232 252 / 0.4);
+    stroke-width: 1.3;
+  }
+  .wb__sheet :global(.wb-socket__part path) {
+    fill: none;
+    stroke: var(--gold-hi);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .wb__sheet :global(.wb-socket.is-filled) {
+    cursor: grab;
+  }
+  .wb__sheet :global(.wb-socket.is-filled .wb-socket__hint) {
+    opacity: 0;
+  }
+  .wb__sheet :global(.wb-socket.is-filled .wb-socket__ring) {
+    stroke: var(--gold);
+    stroke-dasharray: none;
+    fill: rgb(30 22 12 / 0.92);
+  }
+  .wb__sheet :global(.wb-socket:hover .wb-socket__ring),
+  .wb__sheet :global(.wb-socket:focus-visible .wb-socket__ring) {
+    stroke: #fff;
+  }
+  :global([data-wb].is-holding) .wb__sheet :global(.wb-socket__ring) {
+    stroke: #ffd59a;
+    stroke-dasharray: none;
+  }
+  .wb__sheet :global(.wb-socket.is-target .wb-socket__halo) {
+    stroke: #ffcf8a;
+    filter: drop-shadow(0 0 8px #e39445);
+  }
+  .wb__sheet :global(.wb-socket.is-bad .wb-socket__ring) {
+    stroke: #ff8a70;
+    stroke-dasharray: none;
+  }
+  .wb__sheet :global(.wb-bolt) {
+    fill: none;
+    stroke: #ffe2a8;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 5px #e39445);
+  }
+  :global([data-wb].is-live) .wb__sheet :global(.wb-device path:not(.bp--line)) {
+    stroke: #ffcf8a;
+    filter: drop-shadow(0 0 8px rgb(227 148 69 / 0.8));
+  }
+  :global([data-wb].is-burst) .wb__sheet :global(.wb-flow) {
+    stroke: #ff8a70;
+  }
+  .wb__sheet svg {
+    transition: opacity 0.6s var(--ease-out);
+  }
+  /* while a finished device is on the bench, the drawing, sockets and od line step back */
+  .wb__sheet :global(.wb-flow),
+  .wb__title,
+  .wb__note {
+    transition: opacity 0.5s;
+  }
+  :global([data-wb].has-result) .wb__sheet :global(.wb-socket),
+  :global([data-wb].has-result) .wb__sheet :global(.wb-flow),
+  :global([data-wb].has-result) .wb__sheet :global(.wb-device),
+  :global([data-wb].has-result) .wb__title,
+  :global([data-wb].has-result) .wb__note {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+  .wb__results {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 1rem 1.5rem 1.4rem;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .wb__results.is-on {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .wb__made {
+    position: relative;
+    display: grid;
+    width: min(64%, 390px);
+  }
+  .wb__made-glow {
+    position: absolute;
+    inset: 10% -10% -6%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 190 110 / 0.14), rgb(255 190 110 / 0.04) 55%, transparent 100%);
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+      opacity 0.8s,
+      transform 1.2s var(--ease-out);
+  }
+  .wb__results.is-on .wb__made-glow {
+    opacity: 1;
+    transform: none;
+  }
+  .wb__made :global([data-result]) {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: scale(0.4) rotate(-14deg);
+    transition:
+      opacity 0.3s,
+      transform 0.3s;
+  }
+  .wb__made :global([data-result].is-on) {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.4s var(--ease-out),
+      transform 1s cubic-bezier(0.34, 1.56, 0.5, 1);
+  }
+  .wb__caption {
+    max-width: 30rem;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    line-height: 1.25;
+    color: #ffe2b8;
+    text-shadow: 0 2px 12px rgb(0 0 0 / 0.9);
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 0.5s,
+      transform 0.6s var(--ease-out);
+  }
+  .wb__again {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-top: 0.4rem;
+    padding: 0.6rem 1.2rem;
+    border-radius: 3px;
+    color: var(--gold-hi);
+    font-size: 0.85rem;
+    background: rgb(11 26 51 / 0.85);
+    box-shadow: inset 0 0 0 1px rgb(244 212 162 / 0.55);
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 0.5s,
+      transform 0.6s var(--ease-out),
+      box-shadow var(--dur-2);
+  }
+  .wb__again svg {
+    width: 14px;
+    height: 14px;
+  }
+  .wb__again path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .wb__again:hover {
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+  .wb__results.is-on .wb__caption,
+  .wb__results.is-on .wb__again {
+    opacity: 1;
+    transform: none;
+  }
+  .wb__results.is-on .wb__caption {
+    transition-delay: 0.45s;
+  }
+  .wb__results.is-on .wb__again {
+    transition-delay: 0.7s;
+  }
+  /* the assembly: the gathering light, the flash, the rings and sparks */
+  .wb__sheet :global(.wb-spark) {
+    fill: #ffe6b8;
+    filter: drop-shadow(0 0 3px #e39445);
+  }
+  .wb__sheet :global(.wb-leader path) {
+    fill: none;
+    stroke: rgb(214 232 252 / 0.4);
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+  }
+  .wb__sheet :global(.wb-leader circle) {
+    fill: rgb(214 232 252 / 0.8);
+  }
+  .wb__sheet :global(.bp--axis) {
+    stroke: rgb(214 232 252 / 0.14) !important;
+    stroke-dasharray: 10 3 2 3;
+    stroke-width: 0.8 !important;
+  }
+  .wb__sheet :global(.bp--main) {
+    fill: rgb(214 232 252 / 0.05);
+  }
+  .wb__sheet :global(.bp--detail) {
+    stroke: rgb(214 232 252 / 0.5) !important;
+    stroke-width: 0.9 !important;
+  }
+  .wb__sheet :global(.bp--od) {
+    stroke: #ffcf8a !important;
+    fill: rgb(255 207 138 / 0.2);
+  }
+  .wb__title {
+    position: absolute;
+    right: 0.9rem;
+    bottom: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.45rem 0.8rem;
+    color: rgb(214 232 252 / 0.85);
+    box-shadow: inset 0 0 0 1px rgb(160 195 235 / 0.35);
+    background: rgb(11 26 51 / 0.8);
+  }
+  .wb__title-num {
+    font-size: 1.6rem;
+    line-height: 1;
+    padding-right: 0.8rem;
+    border-right: 1px solid rgb(160 195 235 / 0.35);
+  }
+  .wb__title small {
+    display: block;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgb(160 195 235 / 0.6);
+  }
+  .wb__title b {
+    font-weight: 500;
+    font-size: 0.9rem;
+  }
+  .wb__note {
+    position: absolute;
+    left: 1.2rem;
+    top: 1rem;
+    max-width: 14rem;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    line-height: 1.15;
+    color: rgb(214 232 252 / 0.8);
+    transform: rotate(-2.5deg);
+  }
+
+  .wb__side {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+  .wb__label {
+    color: var(--ink-3);
+    font-size: 0.9rem;
+  }
+  .wb__drawer {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    gap: 0.6rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .wb__tray {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .wb__part {
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.4rem 0.5rem;
+    border-radius: 6px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    background:
+      radial-gradient(90% 70% at 50% 35%, rgb(214 164 98 / 0.08), transparent 70%),
+      #120e0a;
+    box-shadow: inset 0 0 0 1px var(--gold-faint);
+    transition:
+      box-shadow var(--dur-2),
+      transform 0.4s var(--ease-out),
+      background-color var(--dur-2);
+  }
+  .wb__part:hover {
+    transform: translateY(-2px);
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+  }
+  .wb__part.is-on {
+    background-color: rgb(214 164 98 / 0.1);
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+  .wb__part-art {
+    width: 74px;
+    height: 74px;
+    display: grid;
+    place-items: center;
+  }
+  .wb__part-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.6));
+  }
+  .wb__part-art svg {
+    width: 44px;
+    height: 44px;
+  }
+  .wb__part-art path,
+  .wb__part-name path,
+  :global(.wb-ghost path) {
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .wb__part-name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--ink-2);
+  }
+  .wb__part-name svg {
+    flex: none;
+    width: 24px;
+    height: 24px;
+  }
+  .wb__part-name path {
+    stroke-width: 2.6;
+    stroke: var(--gold);
+  }
+  :global(.wb-ghost) {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 1000;
+    width: 80px;
+    height: 80px;
+    pointer-events: none;
+    filter: drop-shadow(0 12px 16px rgb(0 0 0 / 0.6)) drop-shadow(0 0 10px rgb(246 223 168 / 0.4));
+  }
+  :global(.wb-ghost img),
+  :global(.wb-ghost svg) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  /* levers that snap to three positions */
+  .wb-lever {
+    --v: 50;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .wb-lever__label {
+    font-size: 0.9rem;
+    color: var(--ink-2);
+  }
+  .wb-lever__track {
+    position: relative;
+    height: 28px;
+    margin-inline: 12px;
+  }
+  .wb-lever__track::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 3px;
+    background: #0d0a07;
+    box-shadow: inset 0 0 0 1px var(--gold-faint);
+  }
+  .wb-lever__fill {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    height: 6px;
+    margin-top: -3px;
+    width: calc(var(--v) * 1%);
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--gold-lo), #ffcf8a);
+    box-shadow: 0 0 10px rgb(227 148 69 / 0.4);
+    transition: width 0.35s var(--ease-snap);
+    pointer-events: none;
+  }
+  /* three notches on the track */
+  .wb-lever__track::after {
+    content: '';
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: 50%;
+    height: 14px;
+    margin-top: -7px;
+    background:
+      linear-gradient(var(--gold-line), var(--gold-line)) 0 0 / 2px 100% no-repeat,
+      linear-gradient(var(--gold-line), var(--gold-line)) 50% 0 / 2px 100% no-repeat,
+      linear-gradient(var(--gold-line), var(--gold-line)) 100% 0 / 2px 100% no-repeat;
+    pointer-events: none;
+  }
+  .wb-lever input {
+    position: absolute;
+    inset: 0 -12px;
+    width: calc(100% + 24px);
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    z-index: 2;
+    cursor: pointer;
+  }
+  .wb-lever input::-webkit-slider-runnable-track {
+    height: 28px;
+    background: transparent;
+  }
+  .wb-lever input::-moz-range-track {
+    height: 28px;
+    background: transparent;
+  }
+  .wb-lever input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: 2px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fbe7c0, #d6a462 45%, #6f4e2a);
+    box-shadow:
+      0 0 0 3px #0d0a07,
+      0 0 0 4px var(--gold),
+      0 0 14px rgb(227 148 69 / 0.6);
+  }
+  .wb-lever input::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fbe7c0, #d6a462 45%, #6f4e2a);
+    box-shadow:
+      0 0 0 3px #0d0a07,
+      0 0 0 4px var(--gold);
+  }
+  .wb-lever__steps {
+    display: flex;
+    justify-content: space-between;
+  }
+  .wb-lever__steps button {
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    transition: color var(--dur-2);
+  }
+  .wb-lever__steps button:hover {
+    color: var(--ink-1);
+  }
+  .wb-lever__steps button.is-on {
+    color: #ffd59a;
+  }
+
+  /* the ignition: a brass plate button with a valve wheel that turns when pressed */
+  .wb__fire {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.4rem;
+  }
+  .wb-ignite {
+    --turn: 0deg;
+    --k: 10px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    height: 60px;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background:
+      radial-gradient(80% 120% at 30% 0%, rgb(255 240 210 / 0.5), transparent 60%),
+      linear-gradient(170deg, #e8c48a, #a77a42 55%, #d6a462);
+    color: #1d1208;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.25);
+    transition:
+      filter var(--dur-2),
+      transform 0.15s;
+  }
+  .wb-ignite:hover {
+    filter: brightness(1.1) drop-shadow(0 0 14px rgb(227 148 69 / 0.5));
+  }
+  .wb-ignite:active {
+    transform: translateY(2px);
+  }
+  .wb-ignite__wheel {
+    width: 38px;
+    height: 38px;
+  }
+  .wb-ignite :global(.wb-wheel__rot) circle,
+  .wb-ignite :global(.wb-wheel__rot) path {
+    stroke: #3a2410;
+    fill: none;
+  }
+  .wb-ignite :global(.wb-wheel__rot) circle[r='4'] {
+    fill: #3a2410;
+  }
+  .wb-wheel__rot {
+    transform: rotate(var(--turn));
+    transition: transform 0.9s var(--ease-snap);
+  }
+  .wb-wheel__gem {
+    fill: #ffcf8a;
+    filter: drop-shadow(0 0 6px #e39445);
+  }
+  .wb__fire-side {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .wb__msg {
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+  .wb__msg[data-kind='good'] {
+    color: #ffcf8a;
+  }
+  .wb__msg[data-kind='bad'],
+  .wb__msg[data-kind='reject'] {
+    color: #ff9f8a;
+  }
+  .wb__clear {
+    justify-self: start;
+    font-size: 0.85rem;
+    color: var(--ink-3);
+    text-decoration: underline;
+    text-decoration-color: var(--gold-faint);
+    text-underline-offset: 3px;
+  }
+  .wb__clear:hover {
+    color: var(--ink-1);
+  }
+
+  /* the journal: a faceted plate; every entry its own small card with the device and a stamp */
+  .ledger {
+    --k: 16px;
+    position: relative;
+    isolation: isolate;
+    margin-top: clamp(1rem, 2vw, 1.5rem);
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+  }
+  .ledger::before,
+  .ledger::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+  .ledger::before {
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(244 212 162 / 0.38), rgb(138 98 54 / 0.12) 45%, rgb(244 212 162 / 0.24));
+  }
+  .ledger::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(170deg, #17130e, #0b0907);
+  }
+  .ledger__head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 1.1rem;
+  }
+  .ledger__title {
+    font-size: var(--fs-d4);
+  }
+  .ledger__count {
+    color: var(--gold);
+    font-size: 0.9rem;
+  }
+  .ledger__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .ledger__empty {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.1rem 1.25rem;
+    color: var(--ink-3);
+    border: 1px dashed var(--gold-faint);
+  }
+  .ledger__empty svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+  .ledger__empty path {
+    fill: none;
+    stroke: var(--gold-lo);
+    stroke-width: 1.3;
+  }
+  .ledger :global(.wb-entry) {
+    --k: 10px;
+    position: relative;
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    gap: 0.9rem;
+    align-items: center;
+    padding: 0.85rem 1rem 0.85rem 0.85rem;
+    clip-path: polygon(var(--k) 0, 100% 0, 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, 0 100%, 0 var(--k));
+    background: linear-gradient(160deg, rgb(214 164 98 / 0.1), rgb(214 164 98 / 0.03));
+  }
+  .ledger :global(.wb-entry__thumb) {
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+  }
+  .ledger :global(.wb-entry__thumb svg),
+  .ledger :global(.wb-entry__thumb img),
+  .ledger :global(.wb-entry__thumb picture) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .ledger :global(.wb-entry__body) {
+    display: grid;
+    gap: 0.2rem;
+    padding-right: 3.5rem;
+  }
+  .ledger :global(.wb-entry__body b) {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.2rem;
+    line-height: 1.1;
+    color: var(--ink-1);
+  }
+  .ledger :global(.wb-entry__body span) {
+    color: var(--ink-2);
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+  .ledger :global(.wb-stamp) {
+    position: absolute;
+    right: 0.6rem;
+    top: 0.6rem;
+    padding: 0.05rem 0.4rem;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    font-style: normal;
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transform: rotate(6deg);
+  }
+  .ledger :global(.wb-stamp--reject) {
+    color: #ff8a70;
+  }
+  .ledger :global(.wb-stamp--patent) {
+    color: #ffcf8a;
+  }
+
+  /* the assembly: a flash and a ring where the parts meet, then a caption under the device */
+  .wb__sheet :global(.wb-star) {
+    fill: #fff3da;
+    filter: drop-shadow(0 0 4px #ffcf8a) drop-shadow(0 0 10px #e39445);
+  }
+  .wb__sheet :global(.wb-trail),
+  .wb__sheet :global(.wb-ray) {
+    fill: none;
+    stroke: #ffe2b0;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-dasharray: 0.35 1.65;
+    filter: drop-shadow(0 0 3px #e39445);
+  }
+  .wb__sheet :global(.wb-ray) {
+    stroke-width: 1.2;
+    stroke-dasharray: 0.3 1.7;
+  }
+  .wb__sheet :global(.wb-ring) {
+    fill: none;
+    stroke: #ffcf8a;
+    stroke-width: 1.5;
+    opacity: 0.9;
+  }
+  .wb__sheet :global(.wb-ring--thin) {
+    stroke-width: 0.8;
+  }
+  .wb__sheet :global(.wb-leader--link path) {
+    stroke-dasharray: none;
+    stroke: rgb(214 232 252 / 0.3);
+  }
+
+  /* one column: the sheet, the parts right under it in one row, then the levers side by side and the ignition */
+  @media (max-width: 1100px) {
+    .wb__main {
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+    }
+    .wb__tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .wb__tab {
+      min-width: 0;
+    }
+    .wb__sheet,
+    .wb__side,
+    .wb__drawer {
+      grid-column: auto;
+      grid-row: auto;
+    }
+    .wb__drawer {
+      padding-top: 0;
+      border-top: 0;
+    }
+    .wb__tray {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 0.4rem;
+    }
+    .wb__part-art {
+      width: 60px;
+      height: 60px;
+    }
+    .wb__part-name svg {
+      display: none;
+    }
+    .wb__part-name {
+      font-size: 0.78rem;
+    }
+    .wb__side {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem 1.75rem;
+    }
+    .wb__fire {
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+      align-items: center;
+      gap: 0.6rem 1.25rem;
+      margin-top: 0;
+    }
+  }
+  /* phones: the note sits above the drawing instead of on it, the parts are a strip that scrolls sideways,
+     and the sheet with its strip stays on screen while the levers and the ignition scroll under it.
+     Tap a part, then a socket; a sideways swipe on the strip scrolls it */
+  @media (max-width: 640px) {
+    .wb__bench {
+      --k: 12px;
+      gap: 0.9rem;
+      padding: 0.8rem;
+    }
+    .wb__tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.35rem;
+    }
+    .wb__tab {
+      gap: 0.5rem;
+      min-width: 0;
+      padding: 0.55rem 0.7rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    .wb__num {
+      font-size: 1.05rem;
+    }
+    .wb__work {
+      display: grid;
+      gap: 0.6rem;
+    }
+    .wb__sheet {
+      display: flex;
+      flex-direction: column;
+      border-radius: 4px;
+    }
+    .wb__sheet svg {
+      touch-action: manipulation;
+    }
+    .wb__note {
+      order: -1;
+      position: static;
+      max-width: none;
+      padding: 0.7rem 1rem 0;
+      font-size: 1.05rem;
+      transform: none;
+    }
+    .wb__title {
+      display: none;
+    }
+    /* the finished device on the left, its caption and the button on the right: the sheet is too low to stack them */
+    .wb__results {
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+      grid-template-rows: 1fr auto auto 1fr;
+      align-items: center;
+      gap: 0.5rem 0.9rem;
+      padding: 0.75rem 1rem;
+    }
+    .wb__made {
+      grid-column: 1;
+      grid-row: 1 / -1;
+      width: 100%;
+    }
+    .wb__caption {
+      grid-column: 2;
+      grid-row: 2;
+      text-align: left;
+      font-size: 1.05rem;
+    }
+    .wb__again {
+      grid-column: 2;
+      grid-row: 3;
+      justify-self: start;
+      margin-top: 0;
+      padding: 0.45rem 0.9rem;
+    }
+    .wb__drawer {
+      gap: 0;
+    }
+    .wb__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .wb__tray {
+      --fl: 0px;
+      --fr: 28px;
+      display: flex;
+      gap: 0.35rem;
+      overflow-x: auto;
+      /* a soft fade at whichever end has more parts hidden (set by the script) */
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+    .wb__tray::-webkit-scrollbar {
+      display: none;
+    }
+    .wb__tray li {
+      flex: 0 0 64px;
+      scroll-snap-align: start;
+    }
+    .wb__part {
+      gap: 0.2rem;
+      padding: 0.4rem 0.2rem 0.4rem;
+      touch-action: pan-x;
+    }
+    .wb__part:hover {
+      transform: none;
+    }
+    .wb__part-art {
+      width: 44px;
+      height: 44px;
+    }
+    .wb__part-name {
+      font-size: 0.72rem;
+    }
+    .wb__side {
+      gap: 0.8rem 1.25rem;
+    }
+    .wb-lever__steps button {
+      font-size: 0.74rem;
+    }
+    .wb__fire {
+      grid-template-columns: 1fr;
+    }
+    .wb-ignite {
+      height: 52px;
+    }
+    .wb__fire-side {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 0.75rem;
+    }
+    .wb__msg {
+      font-size: 0.85rem;
+    }
+    .ledger__list {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  import { initWorkbench } from '~/scripts/world/workbench';
+  document.querySelectorAll<HTMLElement>('[data-wb]').forEach(initWorkbench);
+  // the parts strip on phones fades out at whichever end still has parts beyond it
+  document.querySelectorAll<HTMLElement>('[data-wb] .wb__tray').forEach((tray) => {
+    const edges = () => {
+      const max = tray.scrollWidth - tray.clientWidth;
+      tray.style.setProperty('--fl', tray.scrollLeft > 4 ? '28px' : '0px');
+      tray.style.setProperty('--fr', tray.scrollLeft < max - 4 ? '28px' : '0px');
+    };
+    tray.addEventListener('scroll', edges, { passive: true });
+    new ResizeObserver(edges).observe(tray);
+    edges();
+  });
+</script>

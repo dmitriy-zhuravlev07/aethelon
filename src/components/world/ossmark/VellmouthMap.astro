@@ -1,0 +1,476 @@
+---
+/**
+ * Vellmouth as a cutaway you can turn (scripts/world/vellmouth3d.ts). Pins ride on the 3D places;
+ * the card beside it says what happens there and in which book.
+ */
+import BookCover from '~/components/BookCover.astro';
+import { cycleByWorld } from '~/data/books';
+
+interface Place {
+  id: string;
+  name: string;
+  tier: string;
+  books: number[];
+  text: string;
+}
+interface Props {
+  title: string;
+  book: string;
+  zoomIn: string;
+  zoomOut: string;
+  turn: string;
+  places: Place[];
+}
+const { title, book, zoomIn, zoomOut, turn, places } = Astro.props;
+const cycle = cycleByWorld.ossmark;
+---
+
+<section class="vmap wrap" aria-label={title} data-vmap>
+
+  <div class="vmap__grid">
+    <div class="vmap__board" data-reveal>
+      <svg
+        class="vmap__svg"
+        data-v3d
+        data-cursor-drag
+        tabindex="0"
+        role="slider"
+        aria-label={turn}
+        aria-orientation="horizontal"
+        aria-valuemin="-72"
+        aria-valuemax="72"
+        aria-valuenow="-29"></svg>
+      <ul class="vmap__pins" data-v3d-pins>
+        {
+          places.map((p, i) => (
+            <li class:list={['pin', { 'is-on': i === 0 }]} data-place={p.id}>
+              <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>
+                <span class="pin__mark" aria-hidden="true" />
+                <span class="pin__name">{p.name}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="vmap__title" aria-hidden="true">{title}</p>
+      <div class="vmap__zoom">
+        <button type="button" data-zoom-in aria-label={zoomIn}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3 V13 M3 8 H13"></path></svg></button>
+        <button type="button" data-zoom-out aria-label={zoomOut}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8 H13"></path></svg></button>
+      </div>
+    </div>
+
+    <aside class="vmap__card" aria-live="polite">
+      {
+        places.map((p, i) => (
+          <article class:list={['place', { 'is-on': i === 0 }]} data-card={p.id}>
+            <span class="place__tier">{p.tier}</span>
+            <h3 class="place__name display">{p.name}</h3>
+            <p class="place__text">{p.text}</p>
+            <ul class="place__books">
+              {p.books.map((n) => {
+                const bk = cycle.books[n - 1];
+                return (
+                  <li>
+                    <BookCover book={bk} world="ossmark" width={44} class="place__cover" />
+                    <span>
+                      <small>
+                        {book} {n}
+                      </small>
+                      <b>{bk.title}</b>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </article>
+        ))
+      }
+    </aside>
+  </div>
+</section>
+
+<style>
+  .vmap {
+    padding-block: var(--section-y);
+  }
+  /* the city's name printed on the board, like the title of an engraved plan */
+  .vmap__title {
+    position: absolute;
+    top: clamp(1rem, 2.4vw, 1.75rem);
+    left: clamp(1.1rem, 2.6vw, 2rem);
+    z-index: 2;
+    margin: 0;
+    pointer-events: none;
+  }
+  .vmap__title {
+    font-family: var(--font-display);
+    font-size: clamp(1.8rem, 1rem + 2vw, 2.9rem);
+    line-height: 1;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold-hi);
+    text-shadow: 0 2px 12px rgb(0 0 0 / 0.8);
+  }
+  .vmap__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 0.8fr);
+    gap: clamp(0.75rem, 1.4vw, 1.25rem);
+    align-items: stretch;
+  }
+  /* cut corners like every other plate: the edge is a layer under the board, cut to the same shape */
+  .vmap__board {
+    --k: 16px;
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 16 / 11;
+    overflow: hidden;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+  }
+  .vmap__board::before,
+  .vmap__board::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+  .vmap__board::before {
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(244 212 162 / 0.42), rgb(138 98 54 / 0.12) 45%, rgb(244 212 162 / 0.3));
+  }
+  .vmap__board::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(70% 60% at 50% 70%, rgb(120 70 30 / 0.18), transparent 70%),
+      radial-gradient(90% 70% at 50% 40%, #15110d, #090706);
+  }
+  .vmap__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .vmap__svg:focus-visible {
+    outline-offset: -4px;
+  }
+  :global(.is-dragging) .vmap__svg {
+    cursor: grabbing;
+  }
+  .vmap__svg :global(.rock) {
+    stroke: rgb(214 164 98 / 0.28);
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+  .vmap__svg :global(.rock.f-top) {
+    fill: #2c261f;
+  }
+  .vmap__svg :global(.rock.f-side) {
+    fill: #17130f;
+  }
+  .vmap__svg :global(.rock.f-end) {
+    fill: #1f1a15;
+  }
+  .vmap__svg :global(.strata) {
+    fill: none;
+    stroke: rgb(214 164 98 / 0.09);
+    stroke-width: 1;
+  }
+  .vmap__svg :global(.plate),
+  .vmap__svg :global(.house),
+  .vmap__svg :global(.hoist) {
+    stroke: rgb(214 164 98 / 0.55);
+    stroke-width: 0.8;
+    stroke-linejoin: round;
+  }
+  .vmap__svg :global(.plate.f-top) {
+    fill: #4a3e31;
+  }
+  .vmap__svg :global(.plate.f-side),
+  .vmap__svg :global(.plate.f-end) {
+    fill: #2a221a;
+  }
+  .vmap__svg :global(.house.f-top) {
+    fill: #5b4a39;
+  }
+  .vmap__svg :global(.house.f-side) {
+    fill: #3b2f24;
+  }
+  .vmap__svg :global(.house.f-end) {
+    fill: #30261d;
+  }
+  .vmap__svg :global(.hoist) {
+    fill: rgb(214 164 98 / 0.08);
+  }
+  .vmap__svg :global(.l-iron) {
+    stroke: rgb(214 164 98 / 0.55);
+    stroke-width: 1;
+  }
+  .vmap__svg :global(.l-chain) {
+    stroke: rgb(214 164 98 / 0.6);
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+  }
+  .vmap__svg :global(.l-gallery) {
+    fill: #0a0705;
+    stroke: #ffb25e;
+    stroke-width: 1.2;
+    filter: drop-shadow(0 0 4px #e39445);
+  }
+  .vmap__svg :global(.win) {
+    fill: #ffcf8a;
+    filter: drop-shadow(0 0 2px #e39445);
+  }
+  .vmap__svg :global(.od-glow) {
+    animation: od-pulse 5s ease-in-out infinite;
+  }
+  @keyframes od-pulse {
+    50% {
+      opacity: 0.6;
+    }
+  }
+  .vmap__svg :global(.route__line) {
+    fill: none;
+    stroke: #f4d4a2;
+    stroke-width: 1.4;
+    stroke-dasharray: 5 6;
+    opacity: 0.8;
+    animation: route 3s linear infinite;
+  }
+  @keyframes route {
+    to {
+      stroke-dashoffset: -22;
+    }
+  }
+
+  .vmap__pins {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .pin {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+  }
+  .pin button {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transform: translate(-11px, -50%);
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+  .pin__mark {
+    position: relative;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border-radius: 50%;
+    background: rgb(10 8 6 / 0.8);
+    box-shadow:
+      inset 0 0 0 1px var(--gold),
+      0 0 0 3px rgb(10 8 6 / 0.5);
+    transition:
+      background-color var(--dur-2),
+      box-shadow var(--dur-2);
+  }
+  .pin__mark::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+    background: var(--gold-hi);
+    transform: rotate(45deg);
+  }
+  .pin__name {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-1);
+    text-shadow: 0 0 8px #000, 0 0 2px #000;
+    transition: color var(--dur-2);
+  }
+  .pin button:hover .pin__mark,
+  .pin.is-on .pin__mark {
+    background: #ffcf8a;
+    box-shadow:
+      inset 0 0 0 1px #ffe2b8,
+      0 0 0 4px rgb(227 148 69 / 0.3),
+      0 0 18px #e39445;
+  }
+  .pin button:hover .pin__mark::after,
+  .pin.is-on .pin__mark::after {
+    background: #3a2410;
+  }
+  .pin.is-on .pin__name {
+    color: #ffd59a;
+  }
+  .vmap__zoom {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    display: flex;
+    gap: 0.5rem;
+  }
+  .vmap__zoom button {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--gold-hi);
+    background: rgb(10 8 6 / 0.6);
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+    transition: box-shadow var(--dur-2);
+  }
+  .vmap__zoom svg {
+    width: 14px;
+    height: 14px;
+  }
+  .vmap__zoom path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+  .vmap__zoom button:hover {
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+
+  .vmap__card {
+    --k: 14px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    padding: 1.75rem;
+  }
+  .vmap__card::before,
+  .vmap__card::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .vmap__card::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(244 212 162 / 0.42), rgb(138 98 54 / 0.14) 45%, rgb(244 212 162 / 0.3));
+  }
+  .vmap__card::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgb(227 148 69 / 0.1), transparent 60%),
+      var(--plate, linear-gradient(170deg, #121729, #080a13));
+  }
+  .place {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition:
+      opacity 0.25s,
+      transform 0.25s,
+      visibility 0s linear 0.25s;
+  }
+  .place.is-on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.6s var(--ease-out) 0.15s,
+      transform 0.7s var(--ease-out) 0.15s;
+  }
+  .place__tier {
+    color: var(--ossmark);
+    font-size: 0.9rem;
+  }
+  .place__name {
+    font-size: var(--fs-d3);
+    line-height: 1;
+  }
+  .place__text {
+    color: var(--ink-2);
+  }
+  .place__books {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .place__books li {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .place__books small {
+    display: block;
+    color: var(--ink-3);
+    font-size: 0.8rem;
+  }
+  .place__books b {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.25rem;
+    line-height: 1.1;
+    color: var(--ink-1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vmap__svg :global(.route__line),
+    .vmap__svg :global(.od-glow) {
+      animation: none;
+    }
+  }
+  @media (max-width: 899px) {
+    .vmap__grid {
+      grid-template-columns: 1fr;
+    }
+    .vmap__board {
+      aspect-ratio: 4 / 5;
+    }
+    .pin__name {
+      display: none;
+    }
+    .pin.is-on .pin__name {
+      display: block;
+    }
+  }
+</style>
+
+<script>
+  import { initVellmouth } from '~/scripts/world/vellmouth3d';
+  document.querySelectorAll<HTMLElement>('[data-vmap]').forEach((root) => {
+    const pins = [...root.querySelectorAll<HTMLElement>('[data-place]')];
+    const cards = [...root.querySelectorAll<HTMLElement>('[data-card]')];
+    const pick = (id: string) => {
+      pins.forEach((p) => {
+        const on = p.dataset.place === id;
+        p.classList.toggle('is-on', on);
+        p.querySelector('button')!.setAttribute('aria-pressed', String(on));
+      });
+      cards.forEach((c) => c.classList.toggle('is-on', c.dataset.card === id));
+    };
+    initVellmouth(root, pick);
+  });
+</script>

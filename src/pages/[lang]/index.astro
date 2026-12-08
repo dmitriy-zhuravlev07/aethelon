@@ -1,0 +1,24 @@
+---
+import Base from '~/layouts/Base.astro';
+import Hero from '~/components/home/Hero.astro';
+import Mechanics from '~/components/home/Mechanics.astro';
+import Scars from '~/components/home/Scars.astro';
+import Timeline from '~/components/home/Timeline.astro';
+import Web from '~/components/home/Web.astro';
+import QuizBanner from '~/components/home/QuizBanner.astro';
+import { locales, type Locale } from '~/i18n';
+
+export function getStaticPaths() {
+  return locales.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Locale;
+---
+
+<Base lang={lang}>
+  <Hero lang={lang} />
+  <Mechanics lang={lang} />
+  <Scars lang={lang} />
+  <Timeline lang={lang} />
+  <Web lang={lang} />
+  <QuizBanner lang={lang} />
+</Base>

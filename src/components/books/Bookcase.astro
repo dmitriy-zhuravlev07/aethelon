@@ -1,0 +1,728 @@
+---
+/**
+ * The books page: a bookcase on the left, the chosen cycle on the right.
+ * Each book is a small 3D box standing spine out. Choosing one turns it face out on the shelf
+ * (the slot widens from the spine's thickness to the cover's width while the box turns a quarter round),
+ * and the cycle it belongs to opens in the panel beside the shelves, the chosen book unfolded in its list.
+ * The books of a cycle stand together, with a brass plate on the shelf under them.
+ */
+import { getImage } from 'astro:assets';
+import StoreButtons from '~/components/StoreButtons.astro';
+import StoreModal from '~/components/StoreModal.astro';
+import { cycles, coverFor } from '~/data/books';
+import { worldBySlug } from '~/data/worlds';
+import { t, url, worldName, cycleName, type Locale } from '~/i18n';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const d = t(lang);
+const b = d.books;
+const roman = ['I', 'II', 'III'];
+
+const groups = await Promise.all(
+  cycles.map(async (c) => {
+    const w = worldBySlug[c.world];
+    const page = d.pages[c.world];
+    return {
+      world: c.world,
+      name: worldName(lang, c.world),
+      accent: w.accent,
+      deep: w.deep,
+      title: cycleName(lang, c.world),
+      plot: page.cycle.plot,
+      // a small framed painting of the world, leaning against the back of its shelf
+      painting: (await getImage({ src: w.image, width: 560, format: 'webp', quality: 90 })).src,
+      focus: w.focus,
+      books: await Promise.all(
+        c.books.map(async (bk, i) => {
+          const art = coverFor(bk.slug);
+          return {
+            slug: bk.slug,
+            n: bk.n,
+            title: bk.title,
+            // long titles are set smaller on the spine so a word is never broken across two lines
+            long: bk.title.length > 16,
+            blurb: page.cycle.books[i]?.blurb ?? '',
+            src: art ? (await getImage({ src: art, width: 420, format: 'webp', quality: 90 })).src : null,
+          };
+        }),
+      ),
+    };
+  }),
+);
+const first = groups[0].books[0].slug;
+---
+
+<section class="lib wrap" data-lib>
+  <h1 class="sr-only">{b.title}</h1>
+
+  <div class="lib__main">
+    <div class="case" id="start" role="group" aria-label={b.shelves} data-case>
+      <!-- on phones the shelves become a carousel (scripts/mobile-slider.ts), one cycle per slide, its tab right under it -->
+      <div class="case__shelves mslider" data-mslider data-mslider-label={b.shelves} data-shelves>
+      {
+        groups.map((g) => (
+          <div class="cell" data-cell={g.world} style={`--c:${g.accent}; --deep:${g.deep}`}>
+            <div class="cell__row">
+              <span class="paint" aria-hidden="true">
+                <img src={g.painting} alt="" loading="lazy" decoding="async" style={`object-position:${g.focus}`} />
+              </span>
+              <div class="cell__books">
+              {g.books.map((bk) => (
+                <button
+                  type="button"
+                  class="bk"
+                  data-bk={bk.slug}
+                  data-world={g.world}
+                  aria-pressed={bk.slug === first ? 'true' : 'false'}
+                  aria-label={`${bk.title}, ${b.spine.replace('{n}', String(bk.n))}`}
+                  style={bk.src ? `--cover:url('${bk.src}')` : undefined}
+                >
+                  <span class="bk__box" aria-hidden="true">
+                    <span class="bk__face bk__spine">
+                      <i class="bk__mark" />
+                      <span class:list={['bk__title', { 'bk__title--long': bk.long }]}>{bk.title}</span>
+                      <span class="bk__n">{roman[bk.n - 1]}</span>
+                    </span>
+                    <span class="bk__face bk__front">{bk.src ? <img src={bk.src} alt="" loading="lazy" decoding="async" /> : <span class="bk__ph display">{bk.title}</span>}</span>
+                    <span class="bk__face bk__back" />
+                  </span>
+                </button>
+              ))}
+              <span class="bookend" aria-hidden="true" />
+              <p class="cell__plate">
+                <span>{g.name}</span>
+                {g.title}
+              </p>
+              </div>
+            </div>
+          </div>
+        ))
+      }
+      </div>
+    </div>
+
+    <div class="panels" data-panels>
+      {
+        groups.map((g) => (
+          <article class="pan" data-pan={g.world} style={`--c:${g.accent}`} hidden={g.world !== groups[0].world}>
+            <h2 class="pan__title display">{g.title}</h2>
+            <p class="pan__plot">{g.plot[0]}</p>
+            {g.plot[1] && <p class="pan__plot pan__plot--more">{g.plot[1]}</p>}
+            <ol class="pan__list">
+              {g.books.map((bk) => (
+                <li class:list={['pan__item', { 'is-on': bk.slug === first }]} data-item={bk.slug}>
+                  <button type="button" class="pan__head" data-pick={bk.slug} aria-expanded={bk.slug === first ? 'true' : 'false'}>
+                    <span class="pan__n">
+                      {b.book} {bk.n}
+                    </span>
+                    <span class="pan__book display">{bk.title}</span>
+                  </button>
+                  <div class="pan__body">
+                    <div>
+                      <p>{bk.blurb}</p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div class="pan__stores">
+              <span class="pan__read">{b.read}</span>
+              <StoreButtons stores={b.stores} world={g.world} cycle={g.title} />
+            </div>
+            <a class="pan__visit" href={url(lang, g.world)}>
+              {b.visit.replace('{world}', g.name)}
+              <svg viewBox="0 0 16 10" aria-hidden="true">
+                <path d="M1 5 H14 M10 1 L14 5 L10 9" />
+              </svg>
+            </a>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+<StoreModal lang={lang} worlds={groups.map((g) => g.world)} onBooksPage />
+
+<style>
+  .lib {
+    padding-top: calc(var(--header-h) + clamp(1.5rem, 3.5vw, 3rem));
+    padding-bottom: var(--section-y);
+  }
+  .lib__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: start;
+  }
+
+  /* ── the bookcase ───────────────────────────────────── */
+  .case {
+    /* book size: height, spine thickness, cover width (2 : 3) */
+    --h: clamp(220px, 19vw, 270px);
+    --t: calc(var(--h) * 0.17);
+    --w: calc(var(--h) * 2 / 3);
+    position: relative;
+    display: grid;
+    padding: 0.6rem 0.6rem 0;
+    background:
+      radial-gradient(70% 50% at 50% 0%, rgb(215 178 108 / 0.07), transparent 70%),
+      linear-gradient(180deg, #0c0d16, #07080e);
+    box-shadow:
+      inset 0 0 0 1px var(--gold-line),
+      inset 0 0 0 6px #07080e,
+      inset 0 0 0 7px var(--gold-faint),
+      inset 0 30px 60px -30px rgb(0 0 0 / 0.9),
+      0 40px 80px -40px rgb(0 0 0 / 0.9);
+  }
+  .cell {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    padding-bottom: 1.9rem;
+  }
+  /* the plank: a dark board with a gilt front edge, running across the whole case */
+  .cell::after {
+    content: '';
+    position: absolute;
+    left: -0.6rem;
+    right: -0.6rem;
+    bottom: 0;
+    height: 1.9rem;
+    background:
+      linear-gradient(180deg, rgb(246 223 168 / 0.5) 0 1px, transparent 1px),
+      linear-gradient(180deg, #1c1712 0, #110d0a 60%, #0a0806);
+    box-shadow: 0 -14px 22px -10px rgb(0 0 0 / 0.8);
+    z-index: 0;
+  }
+  /* one cycle to a shelf: the world's painting on one side, the books on the other; the sides swap shelf by shelf */
+  .cell__row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: clamp(1.5rem, 4vw, 3rem);
+    min-height: calc(var(--h) + 2.6rem);
+    padding: 0 clamp(1.25rem, 3vw, 2.25rem);
+  }
+  .cell:nth-child(even) .cell__row {
+    flex-direction: row-reverse;
+  }
+  /* the books' place on the shelf is fixed: room for two spines, one cover and the bookend, so turning a book
+     out never moves the shelf; the row is held against the bookend and opens away from it */
+  .cell__books {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 7px;
+    width: calc(var(--t) * 2 + var(--w) + 7px * 3 + 11px);
+  }
+  .cell:nth-child(even) .cell__books {
+    justify-content: flex-start;
+  }
+  /* a brass bookend holding the row up */
+  .bookend {
+    flex: none;
+    width: 9px;
+    height: calc(var(--h) * 0.55);
+    margin-left: 2px;
+    border-radius: 2px 2px 0 0;
+    background: linear-gradient(90deg, #6d5330, #f6dfa8 45%, #8c6f3e);
+    box-shadow: 2px 0 6px rgb(0 0 0 / 0.6);
+  }
+  .cell:nth-child(even) .bookend {
+    order: -1;
+    margin: 0 2px 0 0;
+  }
+  /* the painting leans against the back of the shelf */
+  .paint {
+    /* the painting gives way when the shelf is narrow; the books never do */
+    flex: 0 1 calc(var(--h) * 0.95);
+    min-width: calc(var(--h) * 0.55);
+    position: relative;
+    aspect-ratio: 3 / 2;
+    padding: 6px;
+    background: linear-gradient(160deg, #f6dfa8, #8c6f3e 45%, #d7b26c);
+    transform-origin: 50% 100%;
+    transform: perspective(700px) rotateX(7deg);
+    box-shadow:
+      0 18px 26px -10px rgb(0 0 0 / 0.85),
+      0 0 0 1px rgb(0 0 0 / 0.4);
+    opacity: 0.92;
+    transition:
+      opacity 0.6s var(--ease-out),
+      filter 0.6s var(--ease-out);
+    filter: saturate(0.8) brightness(0.85);
+  }
+  .paint::before {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.5), inset 0 0 18px rgb(0 0 0 / 0.55);
+    z-index: 1;
+  }
+  .paint img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* the shelf of the chosen book lights its painting a little */
+  .cell:has(.bk[aria-pressed='true']) .paint {
+    opacity: 1;
+    filter: none;
+  }
+  .cell__plate {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 0.42rem);
+    translate: -50% 0;
+    z-index: 2;
+    display: flex;
+    gap: 0.5em;
+    padding: 0.12rem 0.65rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink-2);
+    background: linear-gradient(180deg, #2a2117, #18120c);
+    box-shadow:
+      inset 0 0 0 1px rgb(215 178 108 / 0.45),
+      0 2px 4px rgb(0 0 0 / 0.6);
+  }
+  .cell__plate span {
+    color: var(--c);
+  }
+
+  /* ── a book ── */
+  .bk {
+    position: relative;
+    flex: none;
+    width: var(--t);
+    height: var(--h);
+    /* each book has its own eye straight in front of it, so a standing book shows only its spine
+       (a shared eye showed a bright sliver of the cover beside every spine) */
+    perspective: 1100px;
+    transition:
+      width 0.9s var(--ease-in-out),
+      translate 0.5s var(--ease-out);
+  }
+  .bk:hover,
+  .bk:focus-visible {
+    translate: 0 -10px;
+  }
+  .bk:focus-visible {
+    outline: none;
+  }
+  .bk:focus-visible .bk__spine {
+    box-shadow:
+      inset 0 0 0 1px var(--gold-hi),
+      0 0 14px var(--c);
+  }
+  /* the light it stands in once it is out */
+  .bk::after {
+    content: '';
+    position: absolute;
+    left: -30%;
+    right: -30%;
+    bottom: -1.6rem;
+    height: 2.4rem;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--c) 45%, transparent), transparent);
+    filter: blur(6px);
+    opacity: 0;
+    transition: opacity 0.8s var(--ease-out);
+    pointer-events: none;
+  }
+  .bk[aria-pressed='true'] {
+    width: var(--w);
+    translate: 0 -6px;
+  }
+  .bk[aria-pressed='true']::after {
+    opacity: 1;
+  }
+  .bk__box {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: var(--t);
+    height: var(--h);
+    margin-left: calc(var(--t) / -2);
+    transform-style: preserve-3d;
+    /* pushed back so the spine sits on the front edge of the shelf */
+    transform: translateZ(calc(var(--w) / -2)) rotateY(0deg);
+    transition: transform 0.9s var(--ease-in-out);
+  }
+  /* a quarter turn brings the front cover round; the book comes a little forward off the shelf */
+  .bk[aria-pressed='true'] .bk__box {
+    transform: translateZ(calc(14px - var(--t) / 2)) rotateY(-90deg);
+  }
+  .bk__face {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    backface-visibility: hidden;
+  }
+  .bk__spine {
+    left: 0;
+    width: var(--t);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.85rem 0 0.7rem;
+    border-radius: 3px 3px 2px 2px;
+    transform: translateZ(calc(var(--w) / 2));
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.55), transparent 22%, rgb(255 255 255 / 0.12) 48%, transparent 74%, rgb(0 0 0 / 0.55)),
+      linear-gradient(color-mix(in oklab, var(--deep) 84%, transparent), color-mix(in oklab, var(--deep) 92%, transparent)),
+      var(--cover, none) 50% 88% / auto 170%,
+      var(--deep);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+    transition: box-shadow var(--dur-2);
+  }
+  /* gilt bands near the head and the tail */
+  .bk__spine::before,
+  .bk__spine::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-block: 1px solid rgb(246 223 168 / 0.55);
+  }
+  .bk__spine::before {
+    top: 0.35rem;
+  }
+  .bk__spine::after {
+    bottom: 2.25rem;
+  }
+  .bk__mark {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-top: 0.3rem;
+    background: var(--c);
+    box-shadow: 0 0 8px var(--c);
+    transform: rotate(45deg);
+  }
+  .bk__title {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    writing-mode: vertical-rl;
+    /* every glyph turned with the line, the apostrophe included (in the default mode it stood upright like a dash) */
+    text-orientation: sideways;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: calc(var(--h) * 0.054);
+    line-height: 1.05;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    text-wrap: balance;
+    /* break only between words, never inside one */
+    hyphens: none;
+    word-break: keep-all;
+    overflow-wrap: normal;
+    color: #f4ecdf;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  }
+  .bk__title--long {
+    font-size: calc(var(--h) * 0.047);
+    letter-spacing: 0.05em;
+  }
+  .bk__n {
+    flex: none;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.95rem;
+    line-height: 1;
+    color: var(--gold-hi);
+  }
+  .bk__front,
+  .bk__back {
+    width: var(--w);
+    left: calc((var(--t) - var(--w)) / 2);
+  }
+  .bk__front {
+    overflow: hidden;
+    border-radius: 2px 4px 4px 2px;
+    transform: rotateY(90deg) translateZ(calc(var(--t) / 2));
+    background: var(--deep);
+    box-shadow: 0 0 0 1px rgb(214 164 98 / 0.22);
+  }
+  .bk__front img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .bk__front::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.4), rgb(255 255 255 / 0.08) 3%, transparent 8%);
+  }
+  .bk__ph {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding: 1rem;
+    text-align: center;
+    font-size: 1.3rem;
+    color: var(--ink-1);
+  }
+  .bk__back {
+    transform: rotateY(-90deg) translateZ(calc(var(--t) / 2));
+    background: linear-gradient(90deg, #0a0a0f, color-mix(in oklab, var(--deep) 80%, black));
+  }
+
+  /* ── the panel ──────────────────────────────────────── */
+  .panels {
+    position: sticky;
+    top: calc(var(--header-h) + 1.5rem);
+  }
+  .pan {
+    display: grid;
+    gap: 1rem;
+    animation: pan-in 0.7s var(--ease-out);
+  }
+  .pan[hidden] {
+    display: none;
+  }
+  @keyframes pan-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  .pan__title {
+    font-size: var(--fs-d3);
+    line-height: 1;
+  }
+  .pan__plot {
+    color: var(--ink-1);
+  }
+  .pan__plot--more {
+    color: var(--ink-2);
+    font-size: 0.97rem;
+  }
+  .pan__list {
+    margin-top: 0.6rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .pan__item {
+    border-bottom: 1px solid var(--gold-faint);
+  }
+  .pan__head {
+    display: flex;
+    align-items: baseline;
+    gap: 1.25rem;
+    width: 100%;
+    padding: 0.8rem 0;
+    text-align: left;
+  }
+  .pan__n {
+    flex: none;
+    width: 4.25rem;
+    color: var(--ink-3);
+    font-size: 0.85rem;
+    transition: color var(--dur-2);
+  }
+  .pan__book {
+    font-size: 1.4rem;
+    line-height: 1.1;
+    color: var(--ink-3);
+    transition: color var(--dur-2);
+  }
+  .pan__head:hover .pan__book {
+    color: var(--ink-1);
+  }
+  .pan__item.is-on .pan__n {
+    color: var(--c);
+  }
+  .pan__item.is-on .pan__book {
+    color: var(--ink-1);
+  }
+  .pan__body {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.6s var(--ease-out);
+  }
+  .pan__body > div {
+    overflow: hidden;
+  }
+  .pan__body p {
+    padding: 0 0 1rem 5.5rem;
+    color: var(--ink-2);
+  }
+  .pan__item.is-on .pan__body {
+    grid-template-rows: 1fr;
+  }
+  .pan__stores {
+    display: grid;
+    gap: 0.7rem;
+    margin-top: 0.5rem;
+  }
+  .pan__read {
+    color: var(--ink-3);
+    font-size: 0.88rem;
+  }
+  .pan__visit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    justify-self: start;
+    margin-top: 0.4rem;
+    padding: 0.3rem 0;
+    color: var(--gold);
+    font-size: 0.92rem;
+    border-bottom: 1px solid var(--gold-line);
+    transition:
+      color var(--dur-2),
+      border-color var(--dur-2),
+      gap var(--dur-2) var(--ease-out);
+  }
+  .pan__visit:hover,
+  .pan__visit:focus-visible {
+    gap: 0.9rem;
+    color: var(--gold-hi);
+    border-color: var(--gold);
+  }
+  .pan__visit svg {
+    width: 16px;
+    height: 10px;
+  }
+  .pan__visit path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+  }
+
+  @media (max-width: 1000px) {
+    .lib__main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .case {
+      --h: clamp(200px, 30vw, 260px);
+    }
+    .panels {
+      position: static;
+    }
+  }
+  .case__shelves {
+    display: grid;
+  }
+  /* on phones: no big case around the carousel; every slide is a small bookcase of its own */
+  @media (max-width: 768px) {
+    .case {
+      --h: 210px;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .case__shelves {
+      --ms-w: 88%;
+    }
+    .cell {
+      padding: 0.6rem 0.6rem 1.9rem;
+      background:
+        radial-gradient(70% 50% at 50% 0%, color-mix(in oklab, var(--c) 10%, transparent), transparent 70%),
+        linear-gradient(180deg, #0c0d16, #07080e);
+      box-shadow:
+        inset 0 0 0 1px var(--gold-line),
+        inset 0 0 0 5px #07080e,
+        inset 0 0 0 6px var(--gold-faint);
+    }
+    .cell::after {
+      left: 1px;
+      right: 1px;
+      bottom: 1px;
+    }
+  }
+  @media (max-width: 640px) {
+    /* on a phone the shelf is the books alone */
+    .paint {
+      display: none;
+    }
+    .cell__row,
+    .cell:nth-child(even) .cell__row {
+      justify-content: center;
+    }
+    .pan__body p {
+      padding-left: 0;
+    }
+  }
+</style>
+
+<script>
+  import { gsap, reduced } from '~/scripts/core';
+  import { initMobileSlider } from '~/scripts/mobile-slider';
+  import { onReveal } from '~/scripts/preloader';
+
+  const root = document.querySelector<HTMLElement>('[data-lib]');
+  if (root) {
+    const books = [...root.querySelectorAll<HTMLButtonElement>('[data-bk]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-pan]')];
+    const panelBox = root.querySelector<HTMLElement>('[data-panels]')!;
+    let current = books.find((b) => b.getAttribute('aria-pressed') === 'true')?.dataset.bk ?? '';
+
+    const pick = (slug: string, fromPanel = false) => {
+      const book = books.find((b) => b.dataset.bk === slug);
+      if (!book) return;
+      const world = book.dataset.world;
+      const changedWorld = books.find((b) => b.dataset.bk === current)?.dataset.world !== world;
+      current = slug;
+      books.forEach((b) => b.setAttribute('aria-pressed', String(b === book)));
+      panels.forEach((p) => {
+        const on = p.dataset.pan === world;
+        p.hidden = !on;
+        if (!on) return;
+        p.querySelectorAll<HTMLElement>('[data-item]').forEach((it) => {
+          const open = it.dataset.item === slug;
+          it.classList.toggle('is-on', open);
+          it.querySelector('button')!.setAttribute('aria-expanded', String(open));
+        });
+      });
+      // on one column (tablets) the panel sits under all five shelves: bring it into view when the cycle changes;
+      // on phones the shelves are a carousel and the panel is right under it already
+      if (changedWorld && !fromPanel && window.matchMedia('(max-width: 1000px) and (min-width: 769px)').matches) {
+        panelBox.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      }
+    };
+
+    books.forEach((b) => b.addEventListener('click', () => pick(b.dataset.bk!)));
+
+    // phones: swiping to another shelf opens that cycle; its first book turns out, unless one of its books already is
+    const shelves = root.querySelector<HTMLElement>('[data-shelves]')!;
+    const cells = [...shelves.querySelectorAll<HTMLElement>('[data-cell]')];
+    shelves.addEventListener('mslider:change', (e) => {
+      const world = cells[(e as CustomEvent<number>).detail]?.dataset.cell;
+      if (!world || books.find((b) => b.dataset.bk === current)?.dataset.world === world) return;
+      const first = books.find((b) => b.dataset.world === world);
+      if (first) pick(first.dataset.bk!, true);
+    });
+    initMobileSlider(shelves);
+    root.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.pick!, true)));
+
+    // arrows walk along the spines
+    books.forEach((b, i) =>
+      b.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        books[(i + step + books.length) % books.length].focus();
+      }),
+    );
+
+    // the books come onto the shelves one after another; the first stays turned out
+    if (!reduced) onReveal(() => gsap.from(books, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', stagger: 0.045, clearProps: 'transform,opacity' }));
+  }
+</script>

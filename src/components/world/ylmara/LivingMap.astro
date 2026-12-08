@@ -1,0 +1,883 @@
+---
+/**
+ * The map of Ylmara (scripts/world/ylmara-map.ts): land, sea, contours, woods, fens, rivers and roads drawn
+ * in Canvas, with a day/night switch. At night the veins under the land glow and three places hidden by day
+ * grow into view. A small card in the corner of the map (below it on small screens) says what the chosen place
+ * is and in which books it appears.
+ */
+import BookCover from '~/components/BookCover.astro';
+import { cycleByWorld } from '~/data/books';
+import type { YlmaraMapContent } from '~/i18n/ylmara/map.en';
+import { FEATURE_SPOTS, MAP_H, MAP_W, PLACE_SPOTS } from './map-places';
+
+type Props = YlmaraMapContent;
+const { title, mapName, mapNote, north, time, day, night, list, zoomIn, zoomOut, book, features, places } = Astro.props;
+const cycle = cycleByWorld.ylmara;
+const first = places.find((p) => !p.night)?.id;
+const pos = (id: string) => {
+  const p = PLACE_SPOTS[id];
+  return p ? `left:${((p.x / MAP_W) * 100).toFixed(2)}%;top:${((p.y / MAP_H) * 100).toFixed(2)}%` : '';
+};
+const fpos = (id: string) => {
+  const f = FEATURE_SPOTS[id];
+  return f ? `left:${((f.x / MAP_W) * 100).toFixed(2)}%;top:${((f.y / MAP_H) * 100).toFixed(2)}%;--rot:${f.rot ?? 0}deg` : '';
+};
+// labels near the right edge read leftwards
+const flip = (id: string) => !!PLACE_SPOTS[id]?.flip;
+---
+
+<section class="ymap wrap" data-ymap aria-label={title}>
+  <div class="ymap__stage" data-reveal>
+      <div class="ymap__board" data-ymap-board>
+        <div class="ymap__view" data-ymap-view>
+        <div class="ymap__plane" data-ymap-plane>
+        <canvas class="ymap__canvas" data-ymap-canvas aria-hidden="true"></canvas>
+        <div class="ymap__chrome" aria-hidden="true">
+          <div class="ymap__titleblock">
+            <span class="ymap__mapname">{mapName}</span>
+            <span class="ymap__rule"></span>
+            <span class="ymap__note">{mapNote}</span>
+          </div>
+          {features.map((f) => <span class={`feat feat--${FEATURE_SPOTS[f.id]?.kind ?? 'land'}`} data-feat={f.id} style={fpos(f.id)}>{f.name}</span>)}
+          <svg class="ymap__compass" viewBox="0 0 60 80">
+            <circle cx="30" cy="46" r="17"></circle>
+            <circle cx="30" cy="46" r="21" class="thin"></circle>
+            <path d="M30 22 L34 46 L30 70 L26 46 Z" class="needle"></path>
+            <path d="M30 22 L34 46 L26 46 Z" class="needle-n"></path>
+            <path d="M8 46 H52" class="thin"></path>
+            <text x="30" y="11">{north}</text>
+          </svg>
+        </div>
+        <ul class="ymap__pins">
+          {
+            places.map((p) => (
+              <li class:list={['pin', { 'is-on': p.id === first, 'pin--night': p.night, 'pin--flip': flip(p.id) }]} data-place={p.id} style={pos(p.id)}>
+                <button type="button" aria-pressed={p.id === first ? 'true' : 'false'}>
+                  <span class="pin__mark" aria-hidden="true" />
+                  <span class="pin__name">{p.name}</span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+        </div>
+        </div>
+
+        <div class="ymap__zoom" data-ymap-zoom>
+          <button type="button" data-zoom="-1" aria-label={zoomOut} disabled>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"></path></svg>
+          </button>
+          <span class="ymap__zoom-rule" aria-hidden="true"></span>
+          <button type="button" data-zoom="1" aria-label={zoomIn}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"></path></svg>
+          </button>
+        </div>
+
+        <div class="ymap__time" role="group" aria-label={time}>
+          <span class="ymap__knob" aria-hidden="true"></span>
+          <button type="button" data-mode="day" aria-pressed="true">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="3.6"></circle>
+              <path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4M4.2 4.2l1.7 1.7M14.1 14.1l1.7 1.7M4.2 15.8l1.7-1.7M14.1 5.9l1.7-1.7"></path>
+            </svg>
+            <span>{day}</span>
+          </button>
+          <button type="button" data-mode="night" aria-pressed="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M13.6 3.2a7 7 0 1 0 3.2 10.4A6 6 0 0 1 13.6 3.2Z"></path>
+            </svg>
+            <span>{night}</span>
+          </button>
+        </div>
+      </div>
+
+      <ul class="ymap__list" aria-label={list} data-ymap-list>
+        {
+          places.map((p) => (
+            <li class:list={['item', { 'is-on': p.id === first, 'item--night': p.night }]} data-item={p.id}>
+              <button type="button" aria-pressed={p.id === first ? 'true' : 'false'}>
+                <span class="item__mark" aria-hidden="true" />
+                {p.name}
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+
+    <aside class="ymap__card" aria-live="polite">
+      {
+        places.map((p) => (
+          <article class:list={['place', { 'is-on': p.id === first, 'place--night': p.night }]} data-card={p.id}>
+            <span class="place__where">{p.where}</span>
+            <h3 class="place__name display">{p.name}</h3>
+            <p class="place__text">{p.text}</p>
+            <ul class="place__books">
+              {p.books.map((n) => {
+                const bk = cycle.books[n - 1];
+                return (
+                  <li>
+                    <BookCover book={bk} world="ylmara" width={30} class="place__cover" />
+                    <span>
+                      <small>
+                        {book} {n}
+                      </small>
+                      <b>{bk.title}</b>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </article>
+        ))
+      }
+    </aside>
+  </div>
+</section>
+
+<style>
+  .ymap {
+    padding-block: var(--section-y);
+  }
+  /* the map takes the full width, but never taller than the screen */
+  .ymap__stage {
+    position: relative;
+    display: grid;
+    gap: 0.75rem;
+    width: 100%;
+    container-type: inline-size;
+    container-name: ymap;
+  }
+
+  /* the board: a faceted plate, gold edge as a layer cut to the same shape */
+  .ymap__board {
+    --k: 16px;
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 16 / 11;
+    overflow: hidden;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(241 226 173 / 0.5), rgb(127 107 61 / 0.18) 45%, rgb(241 226 173 / 0.4));
+  }
+  /* the window onto the sheet: the gold edge stays still while the sheet inside it zooms and pans (small screens) */
+  .ymap__view {
+    --kk: calc(var(--k) - 0.4px);
+    position: absolute;
+    inset: 1px;
+    overflow: hidden;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: #b9c6bf;
+    transition: background-color 1.4s;
+    touch-action: pan-y;
+  }
+  .is-night .ymap__view {
+    background: #081719;
+  }
+  .ymap__plane {
+    --z: 1;
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+  }
+  .ymap__canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .is-zoomed .ymap__view {
+    cursor: grab;
+  }
+  .is-dragging .ymap__view {
+    cursor: grabbing;
+  }
+
+  /* what is printed on the map: title block, names of the land, compass */
+  .ymap__board {
+    container-type: inline-size;
+  }
+  .ymap__chrome {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: #3a4230;
+    opacity: 0;
+    transition:
+      opacity 1.6s var(--ease-out),
+      color 1.4s;
+  }
+  :global(.is-drawn) .ymap__chrome {
+    opacity: 1;
+  }
+  .is-night .ymap__chrome {
+    color: #bfe9df;
+  }
+  .ymap__titleblock {
+    position: absolute;
+    left: 3.4cqi;
+    top: 3cqi;
+    display: grid;
+    justify-items: start;
+    gap: 0.6cqi;
+  }
+  /* the map's own title, set as titling */
+  .ymap__mapname {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(1.3rem, 3.6cqi, 2.7rem);
+    line-height: 1;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+  .ymap__rule {
+    position: relative;
+    width: 12cqi;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.45;
+  }
+  .ymap__rule::before {
+    content: '';
+    position: absolute;
+    left: -2px;
+    top: -2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+  .ymap__note {
+    font-size: clamp(0.6rem, 1.05cqi, 0.8rem);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    opacity: 0.75;
+  }
+  .feat {
+    position: absolute;
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+    white-space: nowrap;
+    font-size: clamp(0.55rem, 0.95cqi, 0.78rem);
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-shadow:
+      0 0 4px rgb(236 236 214 / 0.9),
+      0 0 1px rgb(236 236 214 / 0.9);
+    transition: text-shadow 1.4s;
+  }
+  .is-night .feat {
+    text-shadow: 0 0 6px rgb(0 0 0 / 0.8);
+  }
+  .feat--sea {
+    letter-spacing: 0.55em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+  .feat--land {
+    font-weight: 500;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+  .feat--water {
+    color: #24414b;
+    font-size: clamp(0.7rem, 1.2cqi, 0.9rem);
+    font-weight: 600;
+    letter-spacing: 0.26em;
+  }
+  .is-night .feat--water {
+    color: #8fd8d8;
+  }
+  .ymap__compass {
+    position: absolute;
+    left: 2.6cqi;
+    bottom: 3cqi;
+    width: clamp(28px, 3.6cqi, 46px);
+    overflow: visible;
+  }
+  .ymap__compass circle,
+  .ymap__compass path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    opacity: 0.6;
+  }
+  .ymap__compass .thin {
+    opacity: 0.3;
+  }
+  .ymap__compass .needle {
+    fill: currentColor;
+    fill-opacity: 0.12;
+  }
+  .ymap__compass .needle-n {
+    fill: var(--gold);
+    stroke: var(--gold);
+    opacity: 0.9;
+  }
+  .ymap__compass text {
+    font-family: var(--font-text);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-anchor: middle;
+    fill: currentColor;
+    opacity: 0.75;
+  }
+
+  /* pins */
+  .ymap__pins {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .pin {
+    position: absolute;
+    width: 0;
+    height: 0;
+    /* pins keep their size while the sheet under them zooms */
+    scale: calc(1 / var(--z, 1));
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.6);
+    transition:
+      opacity 0.6s var(--ease-out),
+      transform 0.8s var(--ease-out),
+      visibility 0s linear 0.6s;
+  }
+  .pin:global(.is-shown) {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.8s var(--ease-out),
+      transform 0.9s var(--ease-out);
+  }
+  .pin--night {
+    display: none;
+  }
+  .is-night .pin--night {
+    display: block;
+  }
+  .pin button {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.4rem 0.35rem 0;
+    transform: translate(-11px, -50%);
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+  .pin--flip button {
+    flex-direction: row-reverse;
+    padding: 0.35rem 0 0.35rem 0.4rem;
+    transform: translate(calc(-100% + 11px), -50%);
+  }
+  .pin__mark {
+    position: relative;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border-radius: 50%;
+    /* by day: a dark ink disc, a gold ring, a parchment halo that lifts it off the relief */
+    background: #262b1c;
+    box-shadow:
+      inset 0 0 0 1.5px #c9a95a,
+      0 0 0 3px rgb(242 238 216 / 0.85),
+      0 0 0 4px rgb(38 43 28 / 0.35),
+      0 2px 8px rgb(38 43 28 / 0.35);
+    transition:
+      background-color var(--dur-2),
+      box-shadow var(--dur-2),
+      transform var(--dur-2);
+  }
+  .pin__mark::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+    background: var(--gold-hi);
+    transform: rotate(45deg);
+    transition: background-color var(--dur-2);
+  }
+  .pin__name {
+    font-size: clamp(0.7rem, 1.15cqi, 0.88rem);
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #1f2416;
+    /* a soft parchment halo so the name reads over contours and shading */
+    text-shadow:
+      0 0 1px rgb(244 240 220),
+      0 0 3px rgb(244 240 220),
+      0 0 6px rgb(244 240 220 / 0.95),
+      0 0 12px rgb(244 240 220 / 0.8);
+    transition:
+      color 1s,
+      text-shadow 1s;
+  }
+  .is-night .pin__mark {
+    background: rgb(10 14 12 / 0.85);
+    box-shadow:
+      inset 0 0 0 1px var(--gold),
+      0 0 0 3px rgb(10 14 12 / 0.4);
+  }
+  .is-night .pin__name {
+    font-weight: 500;
+    color: var(--ink-1);
+    text-shadow:
+      0 0 8px #000,
+      0 0 2px #000;
+  }
+  .pin button:hover .pin__mark,
+  .pin.is-on .pin__mark {
+    background: #e6c97a;
+    box-shadow:
+      inset 0 0 0 1.5px #5a4214,
+      0 0 0 3px rgb(242 238 216 / 0.9),
+      0 0 0 4.5px #8a6a26,
+      0 0 14px rgb(160 120 40 / 0.55);
+  }
+  .is-night .pin button:hover .pin__mark,
+  .is-night .pin.is-on .pin__mark {
+    background: var(--gold-hi);
+    box-shadow:
+      inset 0 0 0 1px #fff6d6,
+      0 0 0 4px rgb(211 187 122 / 0.3),
+      0 0 16px rgb(241 226 173 / 0.8);
+  }
+  .pin button:hover .pin__mark::after,
+  .pin.is-on .pin__mark::after {
+    background: #3a2f12;
+  }
+  .pin.is-on .pin__mark {
+    transform: scale(1.15);
+  }
+  .pin.is-on .pin__name {
+    color: #4a3408;
+  }
+  .is-night .pin.is-on .pin__name {
+    color: var(--gold-hi);
+  }
+  .pin button:focus-visible {
+    outline: none;
+  }
+  .pin button:focus-visible .pin__mark {
+    outline: 2px solid var(--gold-hi);
+    outline-offset: 3px;
+  }
+
+  /* the day / night switch: a faceted rail, a gold knob slides under the active half */
+  .ymap__time {
+    --k: 9px;
+    position: absolute;
+    right: 1rem;
+    top: 1rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+    isolation: isolate;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(241 226 173 / 0.7), rgb(127 107 61 / 0.5) 50%, rgb(241 226 173 / 0.6));
+  }
+  .ymap__time::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -2;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: rgb(12 16 12 / 0.86);
+  }
+  .ymap__knob {
+    --k: 7px;
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    bottom: 3px;
+    z-index: -1;
+    width: calc(50% - 3px);
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gilt);
+    transition: transform 0.7s var(--ease-out);
+  }
+  .is-night .ymap__knob {
+    transform: translateX(100%);
+  }
+  .ymap__time button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-width: 5.4rem;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    transition: color 0.5s;
+  }
+  .ymap__time button[aria-pressed='true'] {
+    color: #1d1a0e;
+  }
+  .ymap__time button:not([aria-pressed='true']):hover {
+    color: var(--gold-hi);
+  }
+  .ymap__time button:focus-visible {
+    outline: 1px solid var(--gold-hi);
+    outline-offset: -4px;
+  }
+  .ymap__time svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+  .ymap__time circle,
+  .ymap__time path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ymap__time [data-mode='night'] path {
+    fill: currentColor;
+    fill-opacity: 0.18;
+  }
+
+  /* zoom: small screens only, a faceted rail like the day / night switch, in the lower right corner */
+  .ymap__zoom {
+    --k: 9px;
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    display: none;
+    align-items: center;
+    padding: 3px;
+    isolation: isolate;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(241 226 173 / 0.7), rgb(127 107 61 / 0.5) 50%, rgb(241 226 173 / 0.6));
+  }
+  .ymap__zoom::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: rgb(12 16 12 / 0.86);
+  }
+  .ymap__zoom button {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 32px;
+    color: var(--gold-hi);
+    transition:
+      color 0.3s,
+      opacity 0.3s;
+  }
+  .ymap__zoom button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .ymap__zoom button:focus-visible {
+    outline: 1px solid var(--gold-hi);
+    outline-offset: -3px;
+  }
+  .ymap__zoom svg {
+    width: 16px;
+    height: 16px;
+  }
+  .ymap__zoom path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .ymap__zoom-rule {
+    width: 1px;
+    height: 18px;
+    background: var(--gold-line);
+  }
+
+  /* list of places: under the map on small screens, a strip that slides sideways and fades at its edges */
+  @property --ymap-fl {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --ymap-fr {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  .ymap__list {
+    display: none;
+    gap: 0.4rem;
+  }
+  .item--night {
+    display: none;
+  }
+  .is-night .ymap__list .item--night {
+    display: block;
+    animation: item-in 0.8s var(--ease-out) both;
+  }
+  @keyframes item-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  .item button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.85rem;
+    color: var(--ink-2);
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px var(--gold-faint);
+    transition:
+      color var(--dur-2),
+      box-shadow var(--dur-2);
+  }
+  .item__mark {
+    width: 6px;
+    height: 6px;
+    background: var(--gold-lo);
+    transform: rotate(45deg);
+  }
+  .item--night .item__mark {
+    background: var(--bio-teal);
+  }
+  .item.is-on button {
+    color: var(--ink-1);
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+  .item.is-on .item__mark {
+    background: var(--gold-hi);
+  }
+
+  /* the card: below the map on small screens, a compact plate in the map's lower right corner on wide ones */
+  .ymap__card {
+    --k: 12px;
+    position: relative;
+    z-index: 2;
+    isolation: isolate;
+    display: grid;
+    padding: 1.1rem 1.25rem 1.15rem;
+  }
+  .ymap__card::before,
+  .ymap__card::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .ymap__card::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(241 226 173 / 0.6), rgb(127 107 61 / 0.25) 45%, rgb(241 226 173 / 0.45));
+  }
+  .ymap__card::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgb(143 207 124 / 0.12), transparent 60%),
+      linear-gradient(170deg, rgb(18 26 21 / 0.94), rgb(7 11 9 / 0.94));
+    transition: background 1.4s;
+  }
+  .is-night .ymap__card::after {
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgb(111 214 196 / 0.14), transparent 60%),
+      linear-gradient(170deg, rgb(10 24 24 / 0.94), rgb(5 12 12 / 0.94));
+  }
+  @container ymap (min-width: 1120px) {
+    .ymap__card {
+      position: absolute;
+      right: 1.3cqi;
+      bottom: 1.5cqi;
+      width: 22cqi;
+      /* stays below the smugglers' path pin and well clear of the day/night switch */
+      max-height: 37cqi;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+  }
+  .place {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+    transition:
+      opacity 0.25s,
+      transform 0.25s,
+      visibility 0s linear 0.25s;
+  }
+  .place.is-on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.5s var(--ease-out) 0.1s,
+      transform 0.6s var(--ease-out) 0.1s;
+  }
+  .place__where {
+    color: var(--moss);
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+  .place--night .place__where {
+    color: var(--bio-teal);
+  }
+  .place__name {
+    font-size: clamp(1.45rem, 1.2rem + 0.6vw, 1.9rem);
+    line-height: 1;
+  }
+  .place__text {
+    color: var(--ink-2);
+    font-size: 0.84rem;
+    line-height: 1.48;
+  }
+  .place__books {
+    display: grid;
+    gap: 0.45rem;
+    margin-top: 0.35rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .place__books li {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .place__books small {
+    display: block;
+    color: var(--ink-3);
+    font-size: 0.72rem;
+  }
+  .place__books b {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.05rem;
+    line-height: 1.1;
+    color: var(--ink-1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pin,
+    .pin:global(.is-shown),
+    .ymap__knob,
+    .ymap__view,
+    .ymap__list {
+      transition: none;
+    }
+    .is-night .ymap__list .item--night {
+      animation: none;
+    }
+  }
+  @container (max-width: 560px) {
+    .feat,
+    .ymap__titleblock {
+      display: none;
+    }
+  }
+  @media (max-width: 899px) {
+    .ymap__list {
+      display: flex;
+      flex-wrap: nowrap;
+      /* the strip runs to the screen's edges; the first and last tag still line up with the page */
+      margin-inline: calc(-1 * var(--gutter));
+      padding: 2px var(--gutter);
+      scroll-padding-inline: var(--gutter);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--ymap-fl), #000 calc(100% - var(--ymap-fr)), transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 var(--ymap-fl), #000 calc(100% - var(--ymap-fr)), transparent);
+      transition:
+        --ymap-fl 0.35s,
+        --ymap-fr 0.35s;
+    }
+    .ymap__list::-webkit-scrollbar {
+      display: none;
+    }
+    .ymap__list.has-left {
+      --ymap-fl: 3.2rem;
+    }
+    .ymap__list.has-right {
+      --ymap-fr: 3.2rem;
+    }
+    .ymap__list .item {
+      flex: none;
+      scroll-snap-align: start;
+    }
+    .item button {
+      min-height: 40px;
+      white-space: nowrap;
+    }
+    .ymap__zoom {
+      display: flex;
+    }
+    /* zoomed in far enough, the pins have room for their names again */
+    .is-zoomed-in .pin__name {
+      display: inline;
+    }
+    .is-zoomed-in .pin--flip button {
+      transform: translate(calc(-100% + 8px + 0.6rem), -50%);
+    }
+    .pin__name {
+      display: none;
+    }
+    .pin button {
+      padding: 0.6rem;
+      transform: translate(calc(-8px - 0.6rem), -50%);
+    }
+    .pin--flip button {
+      padding: 0.6rem;
+      transform: translate(calc(-8px - 0.6rem), -50%);
+    }
+    .pin__mark {
+      width: 16px;
+      height: 16px;
+    }
+    .pin__mark::after {
+      width: 4px;
+      height: 4px;
+      margin: -2px;
+    }
+    .ymap__time {
+      right: 0.6rem;
+      top: 0.6rem;
+    }
+    .ymap__time button {
+      min-width: 0;
+      padding: 0.4rem 0.6rem;
+    }
+    .ymap__time button span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+</style>
+
+<script>
+  import { initYlmaraMap } from '~/scripts/world/ylmara-map';
+  document.querySelectorAll<HTMLElement>('[data-ymap]').forEach((root) => initYlmaraMap(root));
+</script>

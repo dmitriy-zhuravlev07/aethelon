@@ -1,0 +1,53 @@
+---
+import Base from '~/layouts/Base.astro';
+import WorldHero from '~/components/world/WorldHero.astro';
+import Clouds from '~/components/world/revenne/Clouds.astro';
+import Lens from '~/components/world/revenne/Lens.astro';
+import CityPlan from '~/components/world/revenne/CityPlan.astro';
+import Dreams from '~/components/world/revenne/Dreams.astro';
+import Sonnik from '~/components/world/revenne/Sonnik.astro';
+import WorldFaces from '~/components/world/WorldFaces.astro';
+import WorldCycle from '~/components/world/WorldCycle.astro';
+import WorldNext from '~/components/world/WorldNext.astro';
+import { locales, t, url, worldName, type Locale } from '~/i18n';
+import { worlds, worldBySlug } from '~/data/worlds';
+import { cycleByWorld } from '~/data/books';
+
+export function getStaticPaths() {
+  return locales.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Locale;
+const d = t(lang);
+const p = d.pages.revenne;
+const world = worldBySlug.revenne;
+// the next world in the order of the weave
+const next = worlds[(worlds.indexOf(world) + 1) % worlds.length];
+---
+
+<Base lang={lang} title={worldName(lang, world.slug)} description={p.meta.description} tint={world.accent} theme="revenne">
+  <WorldHero lang={lang} world={world} will={d.worlds.revenne.will} line={p.hero.line} />
+  <Clouds {...p.clouds} />
+  <Lens {...p.lens} />
+  <CityPlan {...p.plan} />
+  <Dreams {...p.dreams} />
+  <Sonnik {...p.sonnik} />
+  <WorldFaces lang={lang} world="revenne" title={p.faces.title} lead={p.faces.lead} people={p.faces.people} />
+  <WorldCycle
+    lang={lang}
+    cycle={cycleByWorld.revenne}
+    plot={p.cycle.plot}
+    blurbs={p.cycle.books.map((b) => b.blurb)}
+    read={p.cycle.read}
+    stores={p.cycle.stores}
+    bookWord={p.cycle.book}
+    accent={world.accent}
+  />
+  <WorldNext lang={lang} world={next} line={d.worlds[next.slug].line} label={p.next.label} href={url(lang, next.slug)} />
+</Base>
+
+<script>
+  // the world's own sky behind the page (layouts/Base.astro draws the canvas)
+  import { initRevenneBg } from '~/scripts/world/revenne-bg';
+  const sky = document.querySelector<HTMLCanvasElement>('[data-worldbg="revenne"]');
+  if (sky) initRevenneBg(sky);
+</script>

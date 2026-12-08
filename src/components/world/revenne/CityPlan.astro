@@ -1,0 +1,715 @@
+---
+/**
+ * The plan of Orlenne (scripts/world/revenne-map.ts): a calm engraved city plan across the whole width of the
+ * page, under the site's usual heading. The chosen place is described in a cartouche in the bottom-right corner
+ * of the plan. Now and then a bringer-out rewrites one of three places in plain view, and the cartouche says
+ * what is happening while it happens.
+ */
+import { cycleByWorld } from '~/data/books';
+import type { PlanContent } from '~/i18n/revenne/map.en';
+import { PLACE_SPOTS, SLOTS } from './orlenne-places';
+
+type Props = PlanContent;
+const { title, placesLabel, changed, pause, resume, timer, river, places, slots } = Astro.props;
+const books = cycleByWorld.revenne.books;
+const first = places[0]?.id;
+const slotData = JSON.stringify(Object.fromEntries(slots.map((s) => [s.id, { a: s.a, b: s.b, toB: s.toB, toA: s.toA }])));
+const bookTitles = (ns: number[]) => ns.map((n) => books[n - 1]?.title).filter(Boolean);
+---
+
+<section class="plan" data-plan data-slots={slotData} aria-labelledby="plan-title">
+  <header class="plan__head wrap">
+    <h2 id="plan-title" class="display d2" data-reveal>{title}</h2>
+  </header>
+
+  <div class="plan__frame">
+    <div class="plan__stage" data-plan-stage>
+      <canvas class="plan__canvas" data-plan-canvas aria-hidden="true"></canvas>
+
+      <div class="plan__names" aria-hidden="true">
+        <span class="nm" data-at data-x="470" data-y="562"><span>{river}</span></span>
+        {
+          slots.map((s) => {
+            const sp = SLOTS[s.id];
+            return (
+              <span class="sl" data-slot={s.id} data-at data-x={sp.x} data-y={sp.y}>
+                <span class="sl__in" data-label>
+                  <span class="sl__old">
+                    <span data-old>{s.a}</span>
+                    <svg class="sl__strike" viewBox="0 0 100 10" preserveAspectRatio="none">
+                      <path d="M1 6.5 C 14 4.8, 26 6.9, 39 5.4 S 63 4.2, 76 5.9 S 92 6.6, 99 4.4" pathLength="100" />
+                    </svg>
+                  </span>
+                  <span class="sl__new" data-new>{s.b}</span>
+                </span>
+              </span>
+            );
+          })
+        }
+      </div>
+
+      <ul class="plan__places" aria-label={placesLabel}>
+        {
+          places.map((p) => {
+            const sp = PLACE_SPOTS[p.id];
+            return (
+              <li class:list={['pm', { 'is-on': p.id === first }]} data-place={p.id} data-at data-x={sp.x} data-y={sp.y}>
+                <button type="button" aria-pressed={p.id === first ? 'true' : 'false'} aria-controls="plan-cart">
+                  <span class="pm__mark" aria-hidden="true" />
+                  <span class="pm__name" data-label>
+                    {p.name}
+                  </span>
+                </button>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </div>
+
+    <ul class="plan__chips" aria-label={placesLabel} data-chips>
+      {
+        places.map((p) => (
+          <li>
+            <button type="button" data-chip={p.id} aria-pressed={p.id === first ? 'true' : 'false'} aria-controls="plan-cart">
+              {p.name}
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+
+    <aside class="plan__cart" id="plan-cart" data-cart>
+      <span class="cart__edge" aria-hidden="true"></span>
+      <span class="cart__body" aria-hidden="true"></span>
+      <span class="cart__crest" aria-hidden="true"></span>
+      <div class="cart__stack">
+        {
+          places.map((p) => (
+            <article class:list={['card', { 'is-on': p.id === first }]} data-card={p.id}>
+              <p class="card__where">{p.where}</p>
+              <h3 class="card__name display">{p.name}</h3>
+              <span class="card__rule" aria-hidden="true" />
+              <p class="card__note">{p.note}</p>
+              {p.books.length > 0 && (
+                <p class="card__books">
+                  {bookTitles(p.books).map((t, i) => (
+                    <>
+                      {i > 0 && <span class="card__dot" aria-hidden="true" />}
+                      <span>{t}</span>
+                    </>
+                  ))}
+                </p>
+              )}
+            </article>
+          ))
+        }
+        <article class="card card--change" data-card="change">
+          <p class="card__where">{changed}</p>
+          <h3 class="card__name display">
+            <span class="card__was" data-change-old></span>
+            <span class="card__now" data-change-new></span>
+          </h3>
+          <span class="card__rule" aria-hidden="true" />
+          <p class="card__note" data-change-note></p>
+        </article>
+      </div>
+      <div class="cart__ctl">
+        <button type="button" class="kbtn cart__pause" data-pause aria-pressed="false">
+          <span class="kbtn__edge" aria-hidden="true"></span>
+          <span class="kbtn__body" aria-hidden="true"></span>
+          <svg class="cart__icon cart__icon--pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4v8M10.5 4v8"></path></svg>
+          <svg class="cart__icon cart__icon--play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.8 12 8l-6.5 4.2Z"></path></svg>
+          <span class="cart__pause-text cart__pause-text--pause">{pause}</span>
+          <span class="cart__pause-text cart__pause-text--play">{resume}</span>
+        </button>
+        <p class="cart__timer" data-timer data-next={timer.next} data-now={timer.now} data-held={timer.held}>
+          <svg class="cart__clock" viewBox="-14 -14 28 28" aria-hidden="true">
+            <circle class="cart__clock-bg" r="11"></circle>
+            <circle class="cart__clock-ring" r="11" pathLength="100" data-timer-ring></circle>
+            <path class="cart__clock-moon" d="M1.6 -5.6 A5.8 5.8 0 1 0 5.4 3.4 A4.6 4.6 0 0 1 1.6 -5.6 Z"></path>
+          </svg>
+          <span class="cart__clock-num" data-timer-num aria-hidden="true">7</span>
+          <span class="sr-only" data-timer-text>{timer.next.replace('{n}', '7')}</span>
+        </p>
+      </div>
+      <!-- only a place the reader chooses is read out; the city's own rewrites every few seconds are not -->
+      <p class="sr-only" aria-live="polite" data-plan-say></p>
+    </aside>
+  </div>
+</section>
+
+<style>
+  /* the widths of the soft fades at the two ends of the place row, eased as it slides */
+  @property --fl {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --fr {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  .plan {
+    --wrap-x: max(var(--gutter), calc((100vw - var(--maxw)) / 2 + var(--gutter)));
+    position: relative;
+    padding-block: var(--section-y) calc(var(--section-y) * 0.6);
+  }
+  /* the title alone, on one line, centred over the plan */
+  .plan__head {
+    display: grid;
+    justify-items: center;
+    margin-bottom: clamp(0.5rem, 1.5vw, 1.5rem);
+    text-align: center;
+  }
+  @media (min-width: 600px) {
+    .plan__head > h2 {
+      white-space: nowrap;
+    }
+  }
+  .plan__frame {
+    position: relative;
+    display: grid;
+  }
+
+  /* ---------- the sheet ---------- */
+  .plan__stage {
+    grid-area: 1 / 1;
+    position: relative;
+    height: clamp(520px, 56vw, 92svh);
+    overflow: hidden;
+  }
+  .plan__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* no frame: the engraving fades into the page on every side */
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(180deg, transparent, #000 7%, #000 93%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(180deg, transparent, #000 7%, #000 93%, transparent);
+    mask-composite: intersect;
+  }
+  .plan__names,
+  .plan__places {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.4s var(--ease-out);
+  }
+  .plan.is-drawn .plan__names,
+  .plan.is-drawn .plan__places {
+    opacity: 1;
+  }
+  [data-at] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    will-change: transform;
+  }
+  /* the river's name, lettered along the water */
+  .nm > span {
+    position: absolute;
+    transform: translate(-50%, -50%) rotate(-3deg);
+    white-space: nowrap;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    letter-spacing: 0.5em;
+    text-transform: uppercase;
+    color: rgb(190 204 240 / 0.7);
+  }
+
+  /* a rewritten place: the printed name struck through by hand, the new one written beneath it */
+  .sl__in {
+    position: absolute;
+    display: grid;
+    justify-items: start;
+    white-space: nowrap;
+  }
+  .sl__old {
+    position: relative;
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgb(236 230 218 / 0.85);
+    transition: color 0.8s;
+  }
+  .sl__strike {
+    position: absolute;
+    left: -4px;
+    top: 50%;
+    width: calc(100% + 8px);
+    height: 9px;
+    margin-top: -5px;
+    overflow: visible;
+  }
+  .sl__strike path {
+    fill: none;
+    stroke: var(--rose);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    transition: stroke-dashoffset 0.8s cubic-bezier(0.5, 0, 0.3, 1);
+  }
+  .sl__new {
+    margin-top: 0.15rem;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.05rem;
+    line-height: 1;
+    color: var(--rose);
+    clip-path: inset(-4px 100% -4px -4px);
+    transition: clip-path 1.8s cubic-bezier(0.45, 0.05, 0.4, 1) 0.6s;
+  }
+  .sl:global(.is-struck) .sl__strike path {
+    stroke-dashoffset: 0;
+  }
+  .sl:global(.is-struck) .sl__old {
+    color: rgb(236 230 218 / 0.5);
+  }
+  .sl:global(.is-struck) .sl__new {
+    clip-path: inset(-4px -4px -4px -4px);
+  }
+  .sl:global(.is-reset) *,
+  .sl:global(.is-instant) * {
+    transition: none !important;
+  }
+
+  /* places: a gold mark on the building, the name set clear of everything by the script */
+  .pm button {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    pointer-events: auto;
+  }
+  .pm__mark {
+    position: absolute;
+    left: -7px;
+    top: -7px;
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+  }
+  .pm__mark::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border: 1px solid var(--gold);
+    background: var(--void-0);
+    transform: rotate(45deg);
+    transition:
+      background-color var(--dur-2),
+      box-shadow var(--dur-2);
+  }
+  .pm__name {
+    position: absolute;
+    white-space: nowrap;
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    color: var(--gold-hi);
+    cursor: pointer;
+    transition: color var(--dur-2);
+  }
+  .pm:global(.is-hidden) .pm__name {
+    display: none;
+  }
+  .pm button:hover .pm__mark::before,
+  .pm.is-on .pm__mark::before {
+    background: var(--gold-hi);
+    box-shadow: 0 0 12px rgb(246 230 189 / 0.7);
+  }
+  .pm button:hover .pm__name,
+  .pm.is-on .pm__name {
+    color: #fff6dc;
+  }
+  .pm button:focus-visible {
+    outline: none;
+  }
+  .pm button:focus-visible .pm__name {
+    outline: 1px solid var(--gold-hi);
+    outline-offset: 3px;
+  }
+
+  /* ---------- the cartouche in the bottom-right corner, on the grid ---------- */
+  .plan__cart {
+    --k: 14px;
+    grid-area: 1 / 1;
+    align-self: end;
+    justify-self: end;
+    z-index: 3;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    gap: 0.9rem;
+    width: min(21rem, 30vw);
+    margin: 0 var(--wrap-x) clamp(1.5rem, 6%, 3.5rem) 0;
+    padding: 1.5rem 1.5rem 1.2rem;
+  }
+  .cart__edge,
+  .cart__body {
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+  }
+  .cart__edge {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -3;
+    background: linear-gradient(160deg, #faebc4, #8b6f3e 45%, #e7cd92 75%, #8b6f3e);
+  }
+  .cart__body {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -2;
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgb(242 212 180 / 0.08), transparent 60%),
+      linear-gradient(170deg, #141a38, #070920);
+  }
+  .cart__crest {
+    position: absolute;
+    left: 50%;
+    top: -6px;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    background: var(--gilt);
+    transform: rotate(45deg);
+    box-shadow: 0 0 0 3px var(--void-0);
+  }
+  .cart__stack {
+    display: grid;
+  }
+  .card {
+    grid-area: 1 / 1;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+    transition:
+      opacity 0.25s,
+      transform 0.25s,
+      visibility 0s linear 0.25s;
+  }
+  .card:global(.is-on) {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.6s var(--ease-out) 0.12s,
+      transform 0.7s var(--ease-out) 0.12s;
+  }
+  .card__where {
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .card--change .card__where {
+    color: var(--rose);
+  }
+  .card__name {
+    margin-top: 0.35rem;
+    font-size: clamp(1.5rem, 1.1rem + 0.9vw, 2.1rem);
+    line-height: 1;
+    color: var(--ink-1);
+  }
+  .card__was {
+    display: block;
+    width: fit-content;
+    margin-bottom: 0.25rem;
+    font-size: 0.6em;
+    color: var(--ink-3);
+    text-decoration: line-through;
+    text-decoration-color: var(--rose);
+    text-decoration-thickness: 1px;
+  }
+  .card__rule {
+    display: block;
+    width: 3.5rem;
+    height: 1px;
+    margin: 0.75rem 0;
+    background: linear-gradient(90deg, var(--gold), transparent);
+  }
+  .card__note {
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .card__books {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.55rem;
+    margin-top: 0.7rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--gold-faint);
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .card__dot {
+    width: 4px;
+    height: 4px;
+    background: var(--gold-lo);
+    transform: rotate(45deg);
+  }
+
+  /* faceted button: the gold edge is a layer under the body */
+  .kbtn {
+    --k: 8px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.5rem;
+    height: 34px;
+    padding: 0 0.9rem;
+    isolation: isolate;
+    font-size: 0.62rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold-hi);
+    white-space: nowrap;
+  }
+  .kbtn__edge,
+  .kbtn__body {
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+  }
+  .kbtn__edge {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(180deg, #faebc4 0%, #8b6f3e 50%, #e7cd92 100%);
+    opacity: 0.55;
+    transition: opacity 0.5s var(--ease-out);
+  }
+  .kbtn__body {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background: linear-gradient(180deg, #151a36, #080a1c);
+  }
+  .kbtn:hover .kbtn__edge,
+  .kbtn:focus-visible .kbtn__edge {
+    opacity: 1;
+  }
+  .kbtn:focus-visible {
+    outline: none;
+  }
+  .cart__icon {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cart__icon--play,
+  .cart__pause-text--play,
+  .plan:global(.is-paused) .cart__icon--pause,
+  .plan:global(.is-paused) .cart__pause-text--pause {
+    display: none;
+  }
+  .plan:global(.is-paused) .cart__icon--play,
+  .plan:global(.is-paused) .cart__pause-text--play {
+    display: inline;
+  }
+
+  /* the button and, beside it, a small moon clock counting to the next change */
+  .cart__ctl {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .cart__timer {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition: opacity 0.4s var(--ease-out);
+  }
+  .cart__clock {
+    grid-area: 1 / 1;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    overflow: visible;
+  }
+  .cart__clock-bg {
+    fill: none;
+    stroke: rgb(236 230 218 / 0.14);
+    stroke-width: 1.2;
+  }
+  .cart__clock-ring {
+    fill: none;
+    stroke: var(--gold-hi);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    transform: rotate(-90deg);
+    filter: drop-shadow(0 0 3px rgb(240 210 150 / 0.5));
+  }
+  .cart__clock-num {
+    grid-area: 1 / 1;
+    color: var(--gold-hi);
+    line-height: 1;
+    transition: opacity 0.3s;
+  }
+  /* the moon shows only while the plan is paused or a change is under way; otherwise the seconds */
+  .cart__clock-moon {
+    fill: var(--gold-hi);
+    opacity: 0;
+    transform: scale(0.95);
+    transition: opacity 0.3s;
+  }
+  .cart__timer:global(.is-now) .cart__clock-moon,
+  .plan:global(.is-paused) .cart__clock-moon {
+    opacity: 0.85;
+  }
+  .cart__timer:global(.is-now) .cart__clock-num,
+  .plan:global(.is-paused) .cart__clock-num {
+    opacity: 0;
+  }
+  .plan:global(.is-paused) .cart__timer {
+    opacity: 0.55;
+  }
+  .cart__timer:global(.is-now) .cart__clock-moon {
+    animation: cart-moon 1.6s ease-in-out infinite;
+  }
+  @keyframes cart-moon {
+    50% {
+      opacity: 0.3;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cart__timer:global(.is-now) .cart__clock-moon {
+      animation: none;
+    }
+  }
+
+  .plan__chips {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .plan__names,
+    .plan__places,
+    .card,
+    .card:global(.is-on),
+    .sl__strike path,
+    .sl__new {
+      transition: none !important;
+    }
+  }
+
+  /* ---------- small screens: heading, the sheet, the places, then the cartouche ---------- */
+  @media (max-width: 899px) {
+    .plan__frame {
+      display: flex;
+      flex-direction: column;
+    }
+    .plan__stage {
+      order: 1;
+      height: auto;
+      aspect-ratio: 4 / 5;
+      max-height: 80svh;
+    }
+    /* the places in one row that slides sideways; its ends melt into the night only where there is more to see */
+    .plan__chips {
+      order: 2;
+      position: relative;
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 0.5rem;
+      margin: 1rem 0 0;
+      padding: 2px var(--gutter);
+      list-style: none;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--gutter);
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+      transition:
+        --fl 0.35s var(--ease-out),
+        --fr 0.35s var(--ease-out);
+    }
+    .plan__chips::-webkit-scrollbar {
+      display: none;
+    }
+    .plan__chips li {
+      flex: none;
+      scroll-snap-align: start;
+    }
+    /* faceted, the gold edge a layer under the night body */
+    .plan__chips button {
+      --k: 8px;
+      position: relative;
+      isolation: isolate;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0.4rem 1rem;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      color: var(--ink-2);
+      clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+      background: var(--gold-line);
+      transition:
+        color var(--dur-2),
+        background var(--dur-2);
+    }
+    .plan__chips button::before {
+      --kk: calc(var(--k) - 0.4px);
+      content: '';
+      position: absolute;
+      inset: 1px;
+      z-index: -1;
+      clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+      background: linear-gradient(170deg, #151a36, #080a1c);
+    }
+    .plan__chips button[aria-pressed='true'] {
+      color: var(--ink-1);
+      background: linear-gradient(160deg, rgb(246 230 189 / 0.85), rgb(139 111 62 / 0.4) 50%, rgb(246 230 189 / 0.65));
+    }
+    .plan__chips button[aria-pressed='true']::before {
+      background:
+        radial-gradient(80% 140% at 50% 0%, rgb(246 230 189 / 0.12), transparent 70%),
+        linear-gradient(170deg, #1a2046, #0a0c22);
+    }
+    .plan__chips button:focus-visible {
+      outline: none;
+      color: var(--ink-1);
+      background: var(--gold-hi);
+    }
+    .plan__cart {
+      order: 3;
+      width: auto;
+      margin: 1.25rem var(--gutter) 0;
+    }
+  }
+</style>
+
+<script>
+  import { initCityPlan } from '~/scripts/world/revenne-map';
+  document.querySelectorAll<HTMLElement>('[data-plan]').forEach((root) => initCityPlan(root));
+</script>

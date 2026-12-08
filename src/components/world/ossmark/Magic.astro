@@ -1,0 +1,906 @@
+---
+/**
+ * How od is worked: a bento of five ideas, each with its own small living picture.
+ * heavy — od in a crystal like cold honey; hold to push it through the facets
+ * cut — a turning crystal whose cut changes what the od becomes
+ * sums — an engineer's sheet writing itself, and a slide rule
+ * cost — a miner's hand where od dust settles and the veins turn amber
+ * quick — a heartbeat of light around a crystal
+ */
+interface Props {
+  title: string;
+  lead: string;
+  press: string;
+  cells: { id: string; title: string; text: string }[];
+}
+const { title, lead, press, cells } = Astro.props;
+const cell = (id: string) => cells.find((c) => c.id === id)!;
+// a line of "handwriting" for the calculation sheet: even letters on one baseline
+const scribble = (x0: number, y: number, len: number, seed: number) => {
+  let d = `M${x0} ${y}`;
+  let x = x0;
+  let k = seed;
+  while (x < x0 + len - 4) {
+    k = (k * 9301 + 49297) % 233280;
+    const r = k / 233280;
+    const w = 3.5 + r * 3;
+    d += ` q${(w / 2).toFixed(1)} ${(-3.5 - r * 2.5).toFixed(1)} ${w.toFixed(1)} 0`;
+    x += w;
+    if (r > 0.78 && x < x0 + len - 10) {
+      d += ` m4 0`;
+      x += 4;
+    }
+  }
+  return d;
+};
+---
+
+<section class="odw wrap" data-odw>
+  <header class="odw__head">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="odw__lead" data-reveal data-reveal-delay="0.08">{lead}</p>
+  </header>
+
+  <ul class="bento mslider" data-mslider data-mslider-label={title}>
+    <li class="cell cell--heavy" data-reveal>
+      <div class="cell__pic" data-heavy role="button" tabindex="0" aria-label={press}>
+        <canvas></canvas>
+        <span class="cell__hint" aria-hidden="true">{press}</span>
+      </div>
+      <div class="cell__text">
+        <h3 class="cell__name display">{cell('heavy').title}</h3>
+        <p class="cell__body">{cell('heavy').text}</p>
+      </div>
+    </li>
+
+    <li class="cell" data-reveal data-reveal-delay="0.06">
+      <div class="cell__pic" data-cut>
+        <svg viewBox="-54 -54 108 108" aria-hidden="true"><g data-cut-g></g></svg>
+      </div>
+      <div class="cell__text">
+        <h3 class="cell__name display">{cell('cut').title}</h3>
+        <p class="cell__body">{cell('cut').text}</p>
+      </div>
+    </li>
+
+    <li class="cell" data-reveal data-reveal-delay="0.12">
+      <div class="cell__pic">
+        <svg class="sums" viewBox="0 0 200 110" aria-hidden="true">
+          <path class="sums__rule" d="M12 22 H128 M12 38 H128 M12 54 H128 M12 72 H128"></path>
+          <path class="sums__ink" d={scribble(14, 20, 104, 3)} style="--d:0s"></path>
+          <path class="sums__ink" d={scribble(14, 36, 76, 7)} style="--d:0.7s"></path>
+          <path class="sums__ink" d={scribble(14, 52, 92, 11)} style="--d:1.4s"></path>
+          <path class="sums__ink sums__ink--line" d="M62 60 H126" style="--d:2.1s"></path>
+          <path class="sums__ink sums__ink--sum" d={scribble(84, 70, 42, 17)} style="--d:2.4s"></path>
+          <path class="sums__ink sums__ink--line" d="M82 75 H126 M82 77.5 H126" style="--d:3s"></path>
+          <g class="sums__fig">
+            <path d="M163 12 L173 24 L173 56 L163 68 L153 56 L153 24 Z"></path>
+            <path class="sums__facet" d="M153 24 L163 30 L173 24 M163 30 V68"></path>
+            <path class="sums__dim" d="M184 12 V68 M181 12 H187 M181 68 H187 M153 76 H173 M153 73 V79 M173 73 V79"></path>
+            <circle cx="163" cy="44" r="2.6"></circle>
+          </g>
+          <g class="sums__slide">
+            <rect x="12" y="88" width="176" height="14" rx="1.5"></rect>
+            <path d="M12 95 H188"></path>
+            {Array.from({ length: 30 }, (_, i) => <path d={`M${16 + i * 5.8} 88 v${i % 5 ? 2.5 : 4.5}`} />)}
+            {Array.from({ length: 30 }, (_, i) => <path d={`M${16 + i * 5.8} 102 v${i % 5 ? -2.5 : -4.5}`} />)}
+            <g class="sums__slider"><rect x="40" y="86" width="22" height="18" rx="1"></rect><path d="M51 86 V104"></path></g>
+          </g>
+        </svg>
+      </div>
+      <div class="cell__text">
+        <h3 class="cell__name display">{cell('sums').title}</h3>
+        <p class="cell__body">{cell('sums').text}</p>
+      </div>
+    </li>
+
+    <li class="cell" data-reveal data-reveal-delay="0.06">
+      <div class="cell__pic">
+        <svg class="cost" viewBox="0 0 120 110" aria-hidden="true">
+          <path
+            class="cost__hand"
+            d="M33 86 L33 38 A5 5 0 0 1 43 38 L43 52 Q43.5 54 44 52 L44 22 A5 5 0 0 1 54 22 L54 50 Q54.5 52 55 50 L55 15 A5 5 0 0 1 65 15 L65 50 Q65.5 52 66 50 L66 23 A5 5 0 0 1 76 23 L76 66 Q80 60 84.5 55 Q89 50.5 93 53 Q96.5 56 93.5 61 L84 78 Q80 86 78.5 92 Q74 107 55 107 Q36 107 33 90 Z"
+          ></path>
+          <path class="cost__crease" d="M64 100 Q62.5 84 76 74"></path>
+          <g class="cost__veins">
+            <path d="M38 40 V62 Q41 76 50 88"></path>
+            <path d="M49 24 V62 Q51 76 53 88"></path>
+            <path d="M60 17 V62 Q59 76 57 88"></path>
+            <path d="M71 25 V62 Q67 76 61 88"></path>
+            <path d="M90 56 L82 68 Q74 78 65 90"></path>
+          </g>
+          {Array.from({ length: 14 }, (_, i) => <circle class="cost__dust" cx={30 + ((i * 37) % 62)} cy="0" r={0.8 + (i % 3) * 0.4} style={`--i:${i}`} />)}
+        </svg>
+      </div>
+      <div class="cell__text">
+        <h3 class="cell__name display">{cell('cost').title}</h3>
+        <p class="cell__body">{cell('cost').text}</p>
+      </div>
+    </li>
+
+    <li class="cell cell--quick" data-reveal data-reveal-delay="0.12">
+      <div class="cell__pic">
+        <svg class="quick" viewBox="20 0 160 110" aria-hidden="true">
+          <defs>
+            <radialGradient id="q-glow">
+              <stop offset="0" stop-color="#ffd49a" stop-opacity="0.8"></stop>
+              <stop offset="1" stop-color="#ff9e45" stop-opacity="0"></stop>
+            </radialGradient>
+          </defs>
+          <circle cx="100" cy="42" r="40" fill="url(#q-glow)" class="quick__glow"></circle>
+          <circle class="quick__ring" cx="100" cy="42" r="17" style="--i:0"></circle>
+          <circle class="quick__ring" cx="100" cy="42" r="17" style="--i:1"></circle>
+          <path class="quick__gem" d="M100 26 L109.5 42 L100 58 L90.5 42 Z M90.5 42 H109.5 M100 26 L97 42 L100 58"></path>
+          <path class="quick__ecg quick__ecg--base" d="M24 92 H82 L86 92 L90 80 L96 104 L102 68 L108 98 L112 92 H176"></path>
+          <path class="quick__ecg" d="M24 92 H82 L86 92 L90 80 L96 104 L102 68 L108 98 L112 92 H176"></path>
+        </svg>
+      </div>
+      <div class="cell__text">
+        <h3 class="cell__name display">{cell('quick').title}</h3>
+        <p class="cell__body">{cell('quick').text}</p>
+      </div>
+    </li>
+  </ul>
+</section>
+
+<style>
+  .odw {
+    padding-block: var(--section-y);
+  }
+  /* the heading of every mechanics bento: title and lead centred over the grid, the lead in two short lines */
+  .odw__head {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+    text-align: center;
+  }
+  .odw__lead {
+    max-width: 40rem;
+    color: var(--ink-2);
+    text-wrap: balance;
+  }
+  .bento {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: clamp(0.75rem, 1.4vw, 1.1rem);
+  }
+
+  /* faceted cells: the edge is a layer under the body, cut to the same shape */
+  .cell {
+    --k: 14px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 1rem;
+    padding: 1.4rem 1.5rem 1.6rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+  }
+  .cell::before,
+  .cell::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+  .cell::before {
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(244 212 162 / 0.36), rgb(138 98 54 / 0.1) 45%, rgb(244 212 162 / 0.22));
+    transition: opacity var(--dur-3);
+  }
+  .cell::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(80% 55% at 50% 30%, rgb(227 148 69 / 0.08), transparent 70%),
+      linear-gradient(170deg, #19150f, #0b0907);
+  }
+  .cell--heavy {
+    grid-row: 1 / span 2;
+    grid-template-rows: 1fr auto;
+  }
+  .cell__pic {
+    position: relative;
+    height: 9.5rem;
+    display: grid;
+    place-items: center;
+  }
+  .cell--heavy .cell__pic:focus-visible {
+    outline-offset: -4px;
+  }
+  .cell--heavy .cell__pic {
+    height: 100%;
+    min-height: 20rem;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .cell__pic svg,
+  .cell__pic canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .cell--heavy canvas {
+    position: absolute;
+    inset: 0;
+  }
+  .cell__hint {
+    position: absolute;
+    left: 50%;
+    bottom: 0.25rem;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+  .cell__text {
+    align-self: end;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .cell__name {
+    font-size: 1.55rem;
+    line-height: 1.05;
+  }
+  .cell--heavy .cell__name {
+    font-size: var(--fs-d3);
+  }
+  .cell__body {
+    color: var(--ink-2);
+    font-size: 0.95rem;
+  }
+
+  /* the cut: lines of a turning crystal */
+  .cell :global([data-cut-g] path) {
+    fill: none;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .cell__pic[data-cut] svg {
+    overflow: visible;
+  }
+  .cell :global(.cut-glow) {
+    filter: blur(9px);
+  }
+  .cell :global(.cut-arc) {
+    filter: drop-shadow(0 0 3px rgb(160 200 255 / 0.9));
+  }
+
+  /* sums: a neat sheet that fills in line by line, a measured crystal and a slide rule */
+  .sums__rule {
+    fill: none;
+    stroke: rgb(214 164 98 / 0.12);
+    stroke-width: 0.6;
+  }
+  .sums__ink {
+    fill: none;
+    stroke: #e8d3ad;
+    stroke-width: 1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 260;
+    stroke-dashoffset: 260;
+    animation: write 7s ease-in-out infinite;
+    animation-delay: var(--d);
+  }
+  .sums__ink--line {
+    stroke: rgb(214 164 98 / 0.8);
+    stroke-width: 0.8;
+  }
+  .sums__ink--sum {
+    stroke: #ffcf8a;
+    stroke-width: 1.2;
+  }
+  @keyframes write {
+    0% {
+      stroke-dashoffset: 260;
+      opacity: 1;
+    }
+    35%,
+    85% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 0;
+    }
+  }
+  .sums__fig path {
+    fill: none;
+    stroke: rgb(214 164 98 / 0.75);
+    stroke-width: 0.9;
+    stroke-linejoin: round;
+  }
+  .sums__fig .sums__facet {
+    stroke: rgb(214 164 98 / 0.4);
+  }
+  .sums__fig .sums__dim {
+    stroke: rgb(214 164 98 / 0.4);
+    stroke-width: 0.6;
+  }
+  .sums__fig circle {
+    fill: #ffcf8a;
+    filter: drop-shadow(0 0 4px #e39445);
+    animation: sums-pulse 3.5s ease-in-out infinite;
+  }
+  @keyframes sums-pulse {
+    50% {
+      opacity: 0.45;
+    }
+  }
+  .sums__slide rect,
+  .sums__slide path {
+    fill: none;
+    stroke: rgb(214 164 98 / 0.45);
+    stroke-width: 0.7;
+  }
+  .sums__slider rect {
+    fill: rgb(255 207 138 / 0.1);
+    stroke: rgb(255 207 138 / 0.8);
+  }
+  .sums__slider path {
+    stroke: #ffcf8a;
+  }
+  .sums__slider {
+    animation: slide 7s ease-in-out infinite alternate;
+  }
+  @keyframes slide {
+    to {
+      transform: translateX(110px);
+    }
+  }
+
+  /* cost: dust settles into a hand, its veins slowly turn amber */
+  .cost__hand,
+  .cost__crease {
+    fill: rgb(214 164 98 / 0.05);
+    stroke: rgb(214 164 98 / 0.75);
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .cost__crease {
+    fill: none;
+  }
+  .cost__veins path {
+    fill: none;
+    stroke: #ffb25e;
+    stroke-width: 0.9;
+    stroke-linecap: round;
+    stroke-dasharray: 90;
+    stroke-dashoffset: 90;
+    filter: drop-shadow(0 0 3px #e39445);
+    animation: vein 7s ease-in-out infinite;
+  }
+  .cost__veins path:nth-child(2) {
+    animation-delay: 0.5s;
+  }
+  .cost__veins path:nth-child(3) {
+    animation-delay: 1s;
+  }
+  .cost__veins path:nth-child(4) {
+    animation-delay: 1.5s;
+  }
+  .cost__veins path:nth-child(5) {
+    animation-delay: 2s;
+  }
+  @keyframes vein {
+    0% {
+      stroke-dashoffset: 90;
+      opacity: 0.2;
+    }
+    60%,
+    80% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 0;
+    }
+  }
+  .cost__dust {
+    fill: #ffcf8a;
+    opacity: 0;
+    animation: dust 6s linear infinite;
+    animation-delay: calc(var(--i) * -0.45s);
+  }
+  @keyframes dust {
+    0% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+    15% {
+      opacity: 0.8;
+    }
+    100% {
+      transform: translateY(70px);
+      opacity: 0;
+    }
+  }
+
+  /* the Quickening: a heartbeat of light */
+  .quick__glow {
+    animation: beat 1.6s ease-out infinite;
+    transform-origin: 100px 42px;
+  }
+  .quick__ring {
+    fill: none;
+    stroke: #ffcf8a;
+    stroke-width: 1;
+    transform-origin: 100px 42px;
+    opacity: 0;
+    animation: ring 1.6s ease-out infinite;
+    animation-delay: calc(var(--i) * 0.22s);
+  }
+  @keyframes ring {
+    0% {
+      transform: scale(0.6);
+      opacity: 0.9;
+    }
+    100% {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+  @keyframes beat {
+    0%,
+    100% {
+      transform: scale(0.9);
+    }
+    12% {
+      transform: scale(1.12);
+    }
+    28% {
+      transform: scale(0.96);
+    }
+    40% {
+      transform: scale(1.06);
+    }
+  }
+  .quick__gem {
+    fill: #ffcf8a;
+    stroke-linejoin: round;
+    stroke: #fff1d0;
+    stroke-width: 0.6;
+    filter: drop-shadow(0 0 6px #e39445);
+  }
+  .quick__ecg {
+    fill: none;
+    stroke: #ffb25e;
+    stroke-width: 1.3;
+    stroke-linejoin: round;
+    stroke-dasharray: 70 260;
+    animation: ecg 1.6s linear infinite;
+    filter: drop-shadow(0 0 3px #e39445);
+  }
+  .quick__ecg--base {
+    stroke: rgb(255 178 94 / 0.22);
+    stroke-width: 1;
+    stroke-dasharray: none;
+    animation: none;
+    filter: none;
+  }
+  @keyframes ecg {
+    from {
+      stroke-dashoffset: 40;
+    }
+    to {
+      stroke-dashoffset: -260;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cell * {
+      animation: none !important;
+    }
+    .sums__ink,
+    .cost__veins path {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+  }
+
+  @media (max-width: 1000px) {
+    .bento {
+      grid-template-columns: 1fr 1fr;
+    }
+    .cell--heavy {
+      grid-column: 1 / -1;
+      grid-row: auto;
+    }
+    .cell--heavy .cell__pic {
+      min-height: 16rem;
+    }
+  }
+  @media (max-width: 600px) {
+    .bento {
+      grid-template-columns: 1fr;
+    }
+  }
+  /* phones: a carousel (styles/global.css .mslider); every picture one size (4:3), so every title starts on one line */
+  @media (max-width: 768px) {
+    .cell,
+    .cell--heavy {
+      grid-template-rows: auto 1fr;
+      align-content: start;
+    }
+    .cell__pic,
+    .cell--heavy .cell__pic {
+      height: auto;
+      min-height: 0;
+      aspect-ratio: 4 / 3;
+    }
+    .cell--heavy .cell__pic {
+      touch-action: pan-x pan-y;
+    }
+    /* the crystal keeps clear of the hint under it */
+    .cell--heavy canvas {
+      height: calc(100% - 1.4rem);
+    }
+    .cell__text {
+      align-self: start;
+    }
+    .cell--heavy .cell__name {
+      font-size: 1.55rem;
+    }
+  }
+</style>
+
+<script>
+  import { initMobileSliders } from '~/scripts/mobile-slider';
+  import { reduced } from '~/scripts/core';
+  import { loop } from '~/scripts/world/canvas-kit';
+
+  /* heavy: od in a crystal like cold honey; pressing pushes it up through the facets */
+  document.querySelectorAll<HTMLElement>('[data-heavy]').forEach((box) => {
+    const canvas = box.querySelector('canvas')!;
+    const ctx = canvas.getContext('2d')!;
+    let W = 0;
+    let H = 0;
+    let dpr = 1;
+    const size = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // the canvas's own box: it fills the picture, except on phones where it leaves a strip for the hint
+      W = canvas.clientWidth;
+      H = canvas.clientHeight;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      if (reduced) paint(performance.now());
+    };
+    // the crystal in unit space: a long hexagonal prism seen from the front
+    const HW = 0.34;
+    const inside = (x: number, y: number) => {
+      const ax = Math.abs(x);
+      if (Math.abs(y) <= 0.6) return ax < HW - 0.03;
+      return ax < (HW - 0.03) * (1 - (Math.abs(y) - 0.6) / 0.4);
+    };
+    const motes = Array.from({ length: 230 }, () => {
+      let x = 0;
+      let y = 0;
+      do {
+        x = (Math.random() - 0.5) * 0.66;
+        y = -0.5 + Math.random() * 1.4;
+      } while (!inside(x, y));
+      return { x, y, vx: 0, vy: 0, r: 0.6 + Math.random() * 1.4, p: Math.random() * Math.PI * 2 };
+    });
+    let press = 0;
+    let held = false;
+    // without motion there is no loop: the crystal is drawn again, still, whenever it is pressed or let go
+    const hold = (on: boolean) => {
+      if (held === on) return;
+      held = on;
+      if (reduced) paint(performance.now());
+    };
+    box.addEventListener('pointerdown', () => hold(true));
+    window.addEventListener('pointerup', () => hold(false));
+    box.addEventListener('pointerleave', () => hold(false));
+    // the keyboard holds it with Space or Enter
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      e.preventDefault();
+      hold(true);
+    });
+    box.addEventListener('keyup', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') hold(false);
+    });
+    box.addEventListener('blur', () => hold(false));
+    const touch = matchMedia('(hover: none)').matches;
+    function paint(now: number) {
+      if (!W) return;
+      const t = reduced ? 0 : now / 1000;
+      // on touch screens it pushes now and then by itself; never without motion
+      const auto = !held && touch && !reduced ? Math.max(0, Math.sin(t / 1.4)) : 0;
+      press = reduced ? (held ? 1 : 0) : press + ((held ? 1 : auto) - press) * 0.05;
+      const S = Math.min(W * 0.4, H * 0.42);
+      const cx = W / 2;
+      const cy = H * 0.46;
+      const X = (x: number) => cx + x * S;
+      const Y = (y: number) => cy + y * S;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      // warm light behind the crystal, stronger when pushed
+      const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, S * 1.3);
+      halo.addColorStop(0, `rgba(255, 186, 104, ${0.1 + press * 0.3})`);
+      halo.addColorStop(1, 'rgba(255, 150, 60, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, W, H);
+
+      // brass setting: a ring and two claws
+      ctx.strokeStyle = 'rgba(214, 164, 98, 0.95)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(cx, Y(0.98), S * 0.5, S * 0.1, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(214, 164, 98, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(cx, Y(0.98), S * 0.42, S * 0.075, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(214, 164, 98, 0.95)';
+      for (const d of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + d * S * 0.48, Y(0.96));
+        ctx.bezierCurveTo(cx + d * S * 0.56, Y(0.6), cx + d * S * 0.48, Y(0.3), cx + d * S * 0.36, Y(0.2));
+        ctx.stroke();
+      }
+
+      // the faces: lit from the upper left
+      const face = (pts: [number, number][], a: number) => {
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+        ctx.closePath();
+        ctx.fillStyle = `rgba(255, 214, 160, ${a})`;
+        ctx.fill();
+      };
+      face([[-HW, -0.6], [0, -0.42], [0, 0.82], [-HW, 0.6]], 0.08 + press * 0.05);
+      face([[0, -0.42], [HW, -0.6], [HW, 0.6], [0, 0.82]], 0.03);
+      face([[0, -1], [HW, -0.6], [0, -0.42], [-HW, -0.6]], 0.14 + press * 0.08);
+      face([[-HW, 0.6], [0, 0.82], [0, 1], ], 0.05);
+
+      // the od inside: suspended like honey, swirling slowly; pushed, it streams up and brightens
+      for (const m of motes) {
+        if (!reduced) {
+          const swirl = 0.00025 * (1 - press);
+          m.vx += Math.sin(t * 0.4 + m.y * 4 + m.p) * swirl;
+          m.vy += Math.cos(t * 0.3 + m.x * 5 + m.p) * swirl + (press > 0.05 ? -0.0018 * press : 0.00006);
+          m.vx *= 0.92;
+          m.vy *= press > 0.05 ? 0.95 : 0.9;
+          let nx = m.x + m.vx;
+          let ny = m.y + m.vy;
+          if (!inside(nx, ny)) {
+            if (ny < -0.9 && press > 0.05) {
+              nx = (Math.random() - 0.5) * 0.4;
+              ny = 0.9;
+            } else {
+              nx = m.x;
+              ny = m.y;
+              m.vx *= -0.5;
+              m.vy *= -0.5;
+            }
+          }
+          m.x = nx;
+          m.y = ny;
+        }
+        const heat = Math.min(1, Math.max(0, 0.4 - m.y) * press);
+        const a = 0.35 + press * 0.5 + Math.sin(t * 2 + m.p) * 0.1;
+        ctx.fillStyle = `rgba(255, ${178 + Math.round(heat * 70)}, ${96 + Math.round(heat * 120)}, ${a})`;
+        ctx.beginPath();
+        ctx.arc(X(m.x), Y(m.y), m.r + press * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // edges and facets on top
+      ctx.strokeStyle = `rgba(246, 223, 168, ${0.7 + press * 0.3})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      [[0, -1], [HW, -0.6], [HW, 0.6], [0, 1], [-HW, 0.6], [-HW, -0.6]].forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = 'rgba(246, 223, 168, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(X(-HW), Y(-0.6));
+      ctx.lineTo(X(0), Y(-0.42));
+      ctx.lineTo(X(HW), Y(-0.6));
+      ctx.moveTo(X(0), Y(-0.42));
+      ctx.lineTo(X(0), Y(1));
+      ctx.stroke();
+      // a long highlight down the lit face
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(X(-HW + 0.06), Y(-0.5));
+      ctx.lineTo(X(-HW + 0.06), Y(0.3));
+      ctx.stroke();
+
+      // pushed hard, it arcs off the tip
+      if (press > 0.65 && Math.random() < 0.3) {
+        ctx.beginPath();
+        let x = cx;
+        let y = Y(-1);
+        ctx.moveTo(x, y);
+        for (let i = 0; i < 6; i++) {
+          x += (Math.random() - 0.5) * 18;
+          y -= 6 + Math.random() * 7;
+          ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = 'rgba(255, 236, 200, 0.95)';
+        ctx.lineWidth = 1.3;
+        ctx.shadowColor = '#e39445';
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    }
+    size();
+    new ResizeObserver(size).observe(canvas);
+    // the loop runs only while the crystal is on screen
+    if (!reduced) loop(box, (_dt, now) => paint(now));
+  });
+
+  /* cut: a turning crystal; every few seconds the cut changes and with it what the od becomes.
+     Light throws slow rays, heat shimmers and sheds embers, a spark cracks into arcs, lightness lifts the stone. */
+  document.querySelectorAll<HTMLElement>('[data-cut]').forEach((box) => {
+    const g = box.querySelector<SVGGElement>('[data-cut-g]')!;
+    type Fx = 'light' | 'heat' | 'spark' | 'lift';
+    const cuts: { n: number; h: number; w: number; c: number[]; fx: Fx }[] = [
+      { n: 6, h: 38, w: 18, c: [255, 236, 200], fx: 'light' },
+      { n: 4, h: 32, w: 22, c: [255, 140, 70], fx: 'heat' },
+      { n: 8, h: 42, w: 15, c: [186, 212, 255], fx: 'spark' },
+      { n: 5, h: 36, w: 20, c: [255, 214, 150], fx: 'lift' },
+    ];
+    let ci = 0;
+    let a = 0;
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (tag: string, attrs: Record<string, string | number>) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+      return e;
+    };
+    const rgba = (c: number[], al: number) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${Math.max(0, al).toFixed(3)})`;
+    const embers: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
+    const motes = Array.from({ length: 14 }, (_, i) => ({ x: -46 + ((i * 41) % 92), y: Math.random() * 100 - 50, s: 0.15 + Math.random() * 0.2, r: 0.6 + Math.random() * 0.9 }));
+    let arcs: string[] = [];
+    let arcAt = 0;
+    const jag = (x0: number, y0: number, x1: number, y1: number) => {
+      let d = `M${x0.toFixed(1)} ${y0.toFixed(1)}`;
+      const steps = 6;
+      for (let i = 1; i < steps; i++) {
+        const k = i / steps;
+        const nx = -(y1 - y0);
+        const ny = x1 - x0;
+        const len = Math.hypot(nx, ny) || 1;
+        const off = (Math.random() - 0.5) * 10;
+        d += ` L${(x0 + (x1 - x0) * k + (nx / len) * off).toFixed(1)} ${(y0 + (y1 - y0) * k + (ny / len) * off).toFixed(1)}`;
+      }
+      return `${d} L${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    };
+    let last = performance.now();
+    let drawn = false;
+    const tick = (now: number) => {
+      // without motion every cut is a still picture: drawn once when it comes, no fade, frozen in time
+      if (reduced && drawn && now - last <= 3800) return;
+      drawn = true;
+      const t = reduced ? 0 : now / 1000;
+      if (!reduced) a += 0.007;
+      if (now - last > 3800) {
+        last = now;
+        ci = (ci + 1) % cuts.length;
+        embers.length = 0;
+      }
+      const fade = reduced ? 1 : Math.min(1, (now - last) / 500);
+      const cut = cuts[ci];
+      const col = cut.c;
+      const lift = cut.fx === 'lift' && !reduced ? Math.sin(t * 1.8) * 4 - 6 : 0;
+      g.replaceChildren();
+
+      // behind the crystal: a soft glow and the cut's own effect
+      g.appendChild(el('circle', { cy: lift, r: cut.fx === 'heat' ? 20 : 16, class: 'cut-glow', fill: rgba(col, 0.5 * fade) }));
+      if (cut.fx === 'light') {
+        for (let i = 0; i < 16; i++) {
+          const an = (i / 16) * Math.PI * 2 + t * 0.12;
+          const r1 = 24;
+          const r2 = 46 + (i % 2 ? -10 : 8) + Math.sin(t * 2 + i) * 4;
+          g.appendChild(
+            el('path', {
+              d: `M${(Math.cos(an) * r1).toFixed(1)} ${(Math.sin(an) * r1).toFixed(1)} L${(Math.cos(an) * r2).toFixed(1)} ${(Math.sin(an) * r2).toFixed(1)}`,
+              stroke: rgba(col, (0.2 + 0.3 * (0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.7))) * fade),
+              'stroke-width': i % 2 ? 0.7 : 1.2,
+            }),
+          );
+        }
+      }
+      if (cut.fx === 'heat') {
+        // heat haze rising on both sides
+        for (const x0 of [-38, -28, 28, 38]) {
+          let d = '';
+          for (let y = 40; y >= -52; y -= 4) {
+            const x = x0 + Math.sin(y * 0.16 + t * 5 + x0) * (2 + (40 - y) * 0.03);
+            d += `${d ? ' L' : 'M'}${x.toFixed(1)} ${y}`;
+          }
+          g.appendChild(el('path', { d, stroke: rgba(col, 0.28 * fade), 'stroke-width': 0.8 }));
+        }
+        if (!reduced && Math.random() < 0.35) embers.push({ x: (Math.random() - 0.5) * 16, y: -cut.h + 6, vx: (Math.random() - 0.5) * 0.25, vy: -0.35 - Math.random() * 0.4, life: 1 });
+        for (const e of embers) {
+          e.x += e.vx + Math.sin(t * 3 + e.y * 0.2) * 0.12;
+          e.y += e.vy;
+          e.life -= 0.012;
+        }
+        while (embers.length && embers[0].life <= 0) embers.shift();
+      }
+      if (cut.fx === 'lift') {
+        // rings pushing down under the stone, motes drifting up
+        for (let k = 0; k < 3; k++) {
+          const ph = (t * 0.6 + k / 3) % 1;
+          const rx = 8 + ph * 30;
+          g.appendChild(el('ellipse', { cy: cut.h * 0.85 + 10, rx, ry: rx * 0.22, stroke: rgba(col, (1 - ph) * 0.6 * fade), 'stroke-width': 0.8, fill: 'none' }));
+        }
+        for (const m of motes) {
+          if (!reduced) m.y -= m.s;
+          if (m.y < -52) m.y = 52;
+          g.appendChild(el('circle', { cx: m.x, cy: m.y, r: m.r, fill: rgba(col, (0.25 + 0.5 * Math.sin(((m.y + 52) / 104) * Math.PI)) * fade) }));
+        }
+      }
+
+      // the crystal itself
+      const tilt = 6;
+      const ring = Array.from({ length: cut.n }, (_, i) => {
+        const tt = a + (i / cut.n) * Math.PI * 2;
+        return { x: Math.cos(tt) * cut.w, y: Math.sin(tt) * tilt + lift, z: Math.sin(tt) };
+      });
+      const top = { x: 0, y: -cut.h + lift, z: 0 };
+      const bot = { x: 0, y: cut.h * 0.85 + lift, z: 0 };
+      const faces: { pts: { x: number; y: number }[]; z: number; lit: number }[] = [];
+      ring.forEach((p, i) => {
+        const q = ring[(i + 1) % ring.length];
+        const z = (p.z + q.z) / 2;
+        const mid = a + ((i + 0.5) / cut.n) * Math.PI * 2;
+        const lit = Math.max(0, -Math.cos(mid + 0.9));
+        faces.push({ pts: [top, p, q], z, lit: lit * 0.9 + 0.1 });
+        faces.push({ pts: [bot, p, q], z: z - 0.01, lit: lit * 0.5 + 0.05 });
+      });
+      faces.sort((f1, f2) => f1.z - f2.z);
+      for (const f of faces) {
+        const front = f.z > 0;
+        g.appendChild(
+          el('path', {
+            d: `M${f.pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L')} Z`,
+            fill: rgba(col, (front ? 0.12 : 0.04) + f.lit * (front ? 0.35 : 0.08)),
+            stroke: rgba(col, front ? 0.9 : 0.25),
+            'stroke-width': 0.8,
+          }),
+        );
+      }
+
+      // in front: embers and arcs
+      for (const e of embers) g.appendChild(el('circle', { cx: e.x, cy: e.y, r: 0.6 + e.life, fill: rgba([255, 190, 110], e.life * fade) }));
+      if (cut.fx === 'spark') {
+        if (!reduced && now - arcAt > 90) {
+          arcAt = now;
+          arcs = Array.from({ length: Math.random() < 0.5 ? 2 : 3 }, () => {
+            const from = Math.random() < 0.6 ? top : ring[Math.floor(Math.random() * ring.length)];
+            const an = Math.random() * Math.PI * 2;
+            const r = 36 + Math.random() * 18;
+            return jag(from.x, from.y, Math.cos(an) * r * 1.35, Math.sin(an) * r * 0.75);
+          });
+        }
+        for (const d of arcs) {
+          g.appendChild(el('path', { d, stroke: rgba(col, 0.35 * fade), 'stroke-width': 2.6 }));
+          g.appendChild(el('path', { d, stroke: rgba([240, 246, 255], 0.95 * fade), 'stroke-width': 0.8, class: 'cut-arc' }));
+        }
+      }
+    };
+    // the loop runs only while the crystal is on screen
+    loop(box, (_dt, now) => tick(now));
+  });
+  initMobileSliders();
+</script>

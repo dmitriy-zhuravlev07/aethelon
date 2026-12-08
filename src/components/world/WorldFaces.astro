@@ -1,0 +1,225 @@
+---
+/**
+ * People of a world: a compact row of portraits; each opens the character card (HeroModal).
+ * Cycle heroes take their texts and ties from the home page data; the world's own people bring theirs.
+ * A portrait is taken from src/assets/heroes/{slug}-portrait.webp when it exists.
+ */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import HeroModal from '~/components/HeroModal.astro';
+import { t as dict, worldName, heroName, type Locale } from '~/i18n';
+import { allHeroes } from '~/data/heroes';
+import { worldBySlug, type WorldSlug } from '~/data/worlds';
+import { SEAM_GOLD } from '~/scripts/hero-cards';
+import { byName } from '~/data/art';
+
+interface Person {
+  slug: string;
+  name?: string;
+  role?: string;
+  line?: string;
+  story?: string;
+  can?: string[];
+}
+interface Props {
+  lang: Locale;
+  world: WorldSlug;
+  title: string;
+  lead: string;
+  people: Person[];
+}
+const { lang, world, title, lead, people } = Astro.props;
+const d = dict(lang);
+const w = worldBySlug[world];
+const files = byName(import.meta.glob<ImageMetadata>('../../assets/heroes/*.{png,webp}', { eager: true, import: 'default' }));
+const pic = async (slug: string, kind: 'portrait' | 'action', width: number) => {
+  const f = files[`${slug}-${kind}`];
+  return f ? (await getImage({ src: f, width, format: 'webp', quality: 90 })).src : undefined;
+};
+const heroBySlug = new Map(allHeroes.map((h) => [h.slug, h]));
+
+const cards = await Promise.all(
+  people.map(async (p) => {
+    const known = heroBySlug.get(p.slug);
+    const txt = known ? d.heroes[p.slug] : undefined;
+    const ties = known
+      ? await Promise.all(
+          Object.entries(d.ties)
+            .filter(([k]) => k.split('|').includes(p.slug))
+            .map(async ([k, text]) => {
+              const other = k.split('|').find((s) => s !== p.slug)!;
+              const o = heroBySlug.get(other)!;
+              return { slug: o.slug, name: heroName(lang, o.slug), thumb: (await pic(o.slug, 'portrait', 120)) ?? '', color: o.kind === 'seam' ? SEAM_GOLD : worldBySlug[o.world].accent, text };
+            }),
+        )
+      : [];
+    return {
+      slug: p.slug,
+      name: known ? heroName(lang, p.slug) : p.name!,
+      worldLine: `${worldName(lang, world)} · ${d.worlds[world].will}`,
+      accent: w.accent,
+      thumb: await pic(p.slug, 'portrait', 480),
+      portrait: await pic(p.slug, 'portrait', 900),
+      action: await pic(p.slug, 'action', 900),
+      role: p.role ?? txt?.role ?? '',
+      line: txt?.line ?? p.line!,
+      story: txt?.story ?? p.story!,
+      can: txt?.can ?? p.can!,
+      camp: known?.camp ? d.web.camp[known.camp] : '',
+      ties,
+    };
+  }),
+);
+---
+
+<section class="faces wrap" style={`--c:${w.accent}`} data-faces data-people={JSON.stringify(cards)}>
+  <header class="faces__head">
+    <h2 class="display d2" data-reveal>{title}</h2>
+    <p class="faces__lead" data-reveal data-reveal-delay="0.08">{lead}</p>
+  </header>
+  <ul class="faces__list mslider" data-mslider data-mslider-label={title}>
+    {
+      cards.map((c, i) => (
+        <li data-reveal data-reveal-delay={String(i * 0.06)}>
+          <button type="button" class:list={['face', { 'face--lead': i < 2 }]} data-person={c.slug} data-cursor-color={w.accent}>
+            <span class="face__frame">
+              {c.thumb ? (
+                <img src={c.thumb} alt="" loading="lazy" decoding="async" />
+              ) : (
+                <span class="face__ph" aria-hidden="true">
+                  <svg viewBox="0 0 100 130">
+                    <path d="M50 22 a17 19 0 1 0 0.1 0 Z M18 130 C18 92 30 74 50 74 C70 74 82 92 82 130 Z" />
+                  </svg>
+                </span>
+              )}
+            </span>
+            <span class="face__name display">{c.name}</span>
+            <span class="face__role">{c.role}</span>
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+  <HeroModal t={d.web} />
+</section>
+
+<style>
+  .faces {
+    padding-block: var(--section-y);
+  }
+  .faces__head {
+    display: grid;
+    gap: 0.9rem;
+    max-width: 40rem;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+  }
+  .faces__lead {
+    color: var(--ink-2);
+    max-width: 32rem;
+  }
+  .faces__list {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(0.75rem, 1.6vw, 1.25rem);
+    align-items: start;
+  }
+  .face {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    width: 100%;
+    text-align: left;
+  }
+  .face__frame {
+    position: relative;
+    display: block;
+    aspect-ratio: 3 / 4;
+    margin-bottom: 0.6rem;
+    overflow: hidden;
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+    background: linear-gradient(160deg, color-mix(in oklab, var(--c) 50%, transparent), rgb(214 164 98 / 0.15) 50%, color-mix(in oklab, var(--c) 35%, transparent));
+    transition: transform 0.7s var(--ease-out);
+  }
+  .face__frame img,
+  .face__ph {
+    position: absolute;
+    inset: 1px;
+    width: calc(100% - 2px);
+    height: calc(100% - 2px);
+    clip-path: polygon(9.6px 0, calc(100% - 9.6px) 0, 100% 9.6px, 100% calc(100% - 9.6px), calc(100% - 9.6px) 100%, 9.6px 100%, 0 calc(100% - 9.6px), 0 9.6px);
+  }
+  .face__frame img {
+    object-fit: cover;
+    object-position: 50% 18%;
+    transition: transform 1.2s var(--ease-out);
+  }
+  .face__ph {
+    display: grid;
+    place-items: end center;
+    background:
+      radial-gradient(60% 50% at 50% 30%, color-mix(in oklab, var(--c) 18%, transparent), transparent 70%),
+      linear-gradient(170deg, #1a1612, #0b0907);
+  }
+  .face__ph svg {
+    width: 70%;
+  }
+  .face__ph path {
+    fill: rgb(214 164 98 / 0.08);
+    stroke: rgb(214 164 98 / 0.3);
+  }
+  .face:hover .face__frame {
+    transform: translateY(-6px);
+  }
+  .face:hover .face__frame img {
+    transform: scale(1.06);
+  }
+  .face__name {
+    font-size: 1.4rem;
+    line-height: 1.05;
+    color: var(--ink-1);
+  }
+  .face__role {
+    color: var(--ink-3);
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+  @media (max-width: 899px) {
+    .faces__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* phones: a carousel of portraits (styles/global.css .mslider), every card one height */
+  @media (max-width: 768px) {
+    .faces__list {
+      --ms-w: 62%;
+    }
+    .faces__list > li {
+      display: flex;
+    }
+    .face {
+      height: 100%;
+    }
+    .face:hover .face__frame {
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  import { initMobileSliders } from '~/scripts/mobile-slider';
+  import { initHeroModal, type ModalHero } from '~/scripts/hero-modal';
+  import { fetchModalHero, loadHeroCards } from '~/scripts/hero-cards';
+  document.querySelectorAll<HTMLElement>('[data-faces]').forEach((root) => {
+    const people = new Map((JSON.parse(root.dataset.people!) as ModalHero[]).map((p) => [p.slug, p]));
+    // the world's own people are on the page; a tie to anyone else opens that hero's full card from /{lang}/heroes.json
+    const modal = initHeroModal(root.querySelector<HTMLDialogElement>('[data-hm]')!, (slug) => people.get(slug) ?? fetchModalHero(slug));
+    root.querySelectorAll<HTMLButtonElement>('[data-person]').forEach((b) =>
+      b.addEventListener('click', () => {
+        modal.open(b.dataset.person!);
+        // fetched while the reader looks at the card, so a tie opens without a wait
+        if (people.get(b.dataset.person!)?.ties.length) loadHeroCards().catch(() => {});
+      }),
+    );
+  });
+  initMobileSliders();
+</script>

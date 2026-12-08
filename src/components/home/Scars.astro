@@ -1,0 +1,955 @@
+---
+import { Picture } from 'astro:assets';
+import { t, worldName, type Locale } from '~/i18n';
+import { gilt } from '~/i18n/rich';
+import { worlds, worldBySlug } from '~/data/worlds';
+import { scarPairs, scarTotal } from '~/data/scars';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const d = t(lang);
+// one / few / many by the language's own plural rules
+const pluralRules = new Intl.PluralRules(lang);
+const plural = (n: number) => { const k = pluralRules.select(n); return k === 'one' ? d.scars.one : k === 'few' ? d.scars.few : d.scars.many; };
+const s = d.scars;
+
+const mapData = {
+  worlds: worlds.map((w) => ({ slug: w.slug, name: worldName(lang, w.slug), accent: w.accent, will: d.worlds[w.slug].will, total: scarTotal(w.slug) })),
+  pairs: scarPairs.map((p) => ({ ...p, name: s.pairs[p.key]?.name ?? '', text: s.pairs[p.key]?.text ?? '' })),
+  t: { lang, one: s.one, few: s.few, many: s.many, leadsTo: s.leadsTo, known: s.known, callouts: s.callouts },
+};
+const notable = scarPairs.map((p, i) => ({ ...p, i })).filter((p) => p.callout);
+---
+
+<section class="scars" id="scars-map" data-section={s.section} aria-labelledby="scars-title">
+  <div class="wrap">
+    <div class="sgrid scars__head">
+      <h2 class="display d2 scars__title" id="scars-title" data-reveal set:html={gilt(s.title)} />
+      <p class="lead scars__lead" data-reveal data-reveal-delay="0.1">{s.lead}</p>
+    </div>
+
+    <div class="sgrid smap" data-smap data-map={JSON.stringify(mapData)}>
+      <div class="smap__board">
+        <!-- only the count badges speak (they take focus); the drawing around them is hidden from screen readers -->
+        <svg class="smap__svg" role="group" aria-labelledby="scars-title">
+          <defs></defs>
+          <g class="smap__threads" aria-hidden="true"></g>
+          <g class="smap__marks" aria-hidden="true"></g>
+          <g class="smap__badges"></g>
+        </svg>
+        {
+          worlds.map((w, i) => (
+            <button
+              type="button"
+              class="medal"
+              data-medal={i}
+              style={`--c:${w.accent}`}
+              data-cursor-color={w.accent}
+              aria-label={`${worldName(lang, w.slug)}: ${scarTotal(w.slug)} ${plural(scarTotal(w.slug))}`}
+            >
+              <span class="medal__disc">
+                <Picture src={w.image} alt="" formats={['avif', 'webp']} fallbackFormat="webp" widths={[240, 480]} sizes="300px" style={`object-position:${w.focus}`} />
+              </span>
+              <span class="medal__cap">
+                <span class="medal__name">{worldName(lang, w.slug)}</span>
+                <span class="medal__count">{scarTotal(w.slug)} {plural(scarTotal(w.slug))}</span>
+              </span>
+            </button>
+          ))
+        }
+      </div>
+
+      <aside class="card" aria-live="polite">
+
+        <!-- default: three pairs worth knowing, and the law behind the map -->
+        <div class="pv is-on" data-view="default">
+          <ul class="notable">
+            {
+              notable.map((p) => (
+                <li>
+                  <button type="button" class="notable__row" data-pair={p.i}>
+                    <span class="duo" aria-hidden="true">
+                      {[p.a, p.b].map((slug) => (
+                        <span class="duo__disc" style={`--c:${worldBySlug[slug].accent}`}>
+                          <Picture src={worldBySlug[slug].image} alt="" formats={['avif', 'webp']} fallbackFormat="webp" widths={[120, 240]} sizes="48px" style={`object-position:${worldBySlug[slug].focus}`} />
+                        </span>
+                      ))}
+                    </span>
+                    <span class="notable__n">{p.n}</span>
+                    <span class="notable__txt">
+                      <span class="notable__pair">
+                        {worldName(lang, p.a)} &amp; {worldName(lang, p.b)}
+                      </span>
+                      <span class="notable__what">{s.callouts[p.callout!]}</span>
+                    </span>
+                  </button>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="card__law">{s.law}</p>
+          <div class="card__legend">
+            <svg viewBox="0 0 120 40" aria-hidden="true">
+              <defs>
+                <linearGradient id="lg-legend" x1="0" x2="1">
+                  <stop offset="0" stop-color="#a9a2ee"></stop>
+                  <stop offset="0.5" stop-color="#f6dfa8"></stop>
+                  <stop offset="1" stop-color="#f0aebd"></stop>
+                </linearGradient>
+              </defs>
+              <circle cx="12" cy="20" r="9" class="lg-world"></circle>
+              <circle cx="108" cy="20" r="9" class="lg-world"></circle>
+              <path d="M23 20 C45 6, 75 6, 97 20" class="lg-thread"></path>
+              <path d="M23 20 C45 13, 75 13, 97 20" class="lg-thread"></path>
+              <path d="M23 20 C45 20, 75 20, 97 20" class="lg-thread"></path>
+              <path d="M23 20 C45 27, 75 27, 97 20" class="lg-thread"></path>
+              <path d="M23 20 C45 13, 75 13, 97 20" class="lg-flow"></path>
+            </svg>
+            <p>{s.legend}</p>
+          </div>
+        </div>
+
+        <!-- a world -->
+        <div class="pv" data-view="world">
+          <div class="banner" aria-hidden="true">
+            {
+              worlds.map((w) => (
+                <span class="banner__img" data-slug={w.slug}>
+                  <Picture src={w.image} alt="" formats={['avif', 'webp']} fallbackFormat="webp" widths={[480, 800]} sizes="(max-width: 1100px) 90vw, 30vw" style={`object-position:${w.focus}`} />
+                </span>
+              ))
+            }
+          </div>
+          <div class="card__head">
+            <div>
+              <span class="card__kicker label" data-f="will"></span>
+              <h3 class="card__title display" data-f="name"></h3>
+            </div>
+            <p class="card__count"><b data-f="total"></b><span data-f="totalWord"></span></p>
+          </div>
+          <ul class="dest" data-f="dest"></ul>
+        </div>
+
+        <!-- a pair -->
+        <div class="pv" data-view="pair">
+          <div class="pairhead">
+            <span class="duo duo--lg" aria-hidden="true">
+              {
+                ['a', 'b'].map((side) => (
+                  <span class="duo__disc duo__slot" data-side={side}>
+                    {worlds.map((w) => (
+                      <span class="duo__img" data-slug={w.slug}>
+                        <Picture src={w.image} alt="" formats={['avif', 'webp']} fallbackFormat="webp" widths={[160, 320]} sizes="72px" style={`object-position:${w.focus}`} />
+                      </span>
+                    ))}
+                  </span>
+                ))
+              }
+            </span>
+            <div>
+              <span class="card__kicker label" data-f="pairTag"></span>
+              <h3 class="card__title display" data-f="pairTitle"></h3>
+            </div>
+          </div>
+          <p class="card__total"><b data-f="pairN"></b> <span data-f="pairWord"></span></p>
+          <div class="known" data-f="knownWrap">
+            <span class="label">{s.known}</span>
+            <span class="known__name display" data-f="kname"></span>
+          </div>
+          <p class="card__note" data-f="ptext"></p>
+        </div>
+      </aside>
+    </div>
+
+    <div class="who">
+      <h3 class="who__title label" data-reveal>{s.whoTitle}</h3>
+      <ul class="who__list">
+        {
+          s.groups.map((g, i) => (
+            <li class="who__item" data-reveal data-reveal-delay={String(i * 0.06)}>
+              <span class="who__name display">{g.name}</span>
+              <span class="who__tag label">{g.tag}</span>
+              <p class="who__text">{g.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  .scars {
+    position: relative;
+    padding-block: var(--section-y);
+  }
+  .sgrid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: clamp(1rem, 2vw, 2rem);
+  }
+  .scars__head {
+    align-items: end;
+    margin-bottom: clamp(3.5rem, 6vw, 6rem);
+  }
+  .scars__title {
+    grid-column: 1 / span 6;
+  }
+  .scars__lead {
+    grid-column: 8 / span 5;
+    max-width: none;
+  }
+
+  /* ── Map ─────────────────────────────────────────────── */
+  .smap {
+    align-items: center;
+  }
+  .smap__board {
+    grid-column: 1 / span 7;
+    position: relative;
+    aspect-ratio: 1;
+  }
+  .smap__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .smap__svg :global(.bundle),
+  .smap__svg :global(.mark),
+  .smap__svg :global(.badge) {
+    transition: opacity var(--dur-3);
+  }
+  .smap__svg :global(.thr-glow) {
+    fill: none;
+    filter: blur(6px);
+    opacity: 0.28;
+  }
+  .smap__svg :global(.thr) {
+    fill: none;
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .smap__svg :global(.thr-flow) {
+    fill: none;
+    stroke: #fff6e2;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-dasharray: 2 70;
+    animation: flow 6s linear infinite;
+    opacity: 0.85;
+  }
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -144;
+    }
+  }
+  .smap__svg :global(.thr-hit) {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 16;
+    pointer-events: stroke;
+  }
+  .smap__svg :global(.thr-none) {
+    fill: none;
+    stroke: var(--ink-3);
+    stroke-width: 1;
+    stroke-dasharray: 1 7;
+    stroke-linecap: round;
+    opacity: 0.7;
+  }
+  .smap__svg :global(.slit) {
+    opacity: 0.95;
+  }
+  .smap__svg :global(.slit-glow) {
+    opacity: 0.55;
+    filter: blur(4px);
+  }
+  .smap__svg :global(.slit-core) {
+    stroke: #04050b;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+  }
+  .smap__svg :global(.source__ring) {
+    fill: none;
+    stroke: var(--gold);
+    stroke-opacity: 0.18;
+    stroke-dasharray: 2 5;
+  }
+  .smap__svg :global(.source__glow) {
+    fill: url(#source-glow);
+  }
+  .smap__svg :global(.source__ring--turn) {
+    stroke-dasharray: 1 9;
+    stroke-opacity: 0.4;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: src-turn 60s linear infinite;
+  }
+  :global(.reduced) .smap__svg :global(.source__ring--turn) {
+    animation: none;
+  }
+  @keyframes src-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .smap__svg :global(.source__spoke) {
+    stroke-width: 1;
+    stroke-linecap: round;
+    stroke-opacity: 0.35;
+  }
+  .smap__svg :global(.source__ring--in) {
+    stroke-dasharray: none;
+    stroke-opacity: 0.25;
+  }
+  .smap__svg :global(.source__gem) {
+    fill: #fff6e2;
+    filter: drop-shadow(0 0 6px #f6dfa8);
+  }
+  .smap__svg :global(.badge) {
+    cursor: pointer;
+  }
+  .smap__svg :global(.badge rect) {
+    fill: var(--void-1);
+    stroke: var(--gold-line);
+    stroke-width: 1;
+    transition:
+      stroke var(--dur-2),
+      fill var(--dur-2);
+  }
+  .smap__svg :global(.badge text) {
+    fill: var(--ink-1);
+    font-family: var(--font-text);
+    font-size: 11px;
+    font-weight: 500;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .smap__svg :global(.badge.is-lit rect),
+  .smap__svg :global(.badge:hover rect) {
+    stroke: var(--gold);
+    fill: var(--void-2);
+  }
+  .smap.is-focus :global(.bundle:not(.is-lit)),
+  .smap.is-focus :global(.mark:not(.is-lit)),
+  .smap.is-focus :global(.badge:not(.is-lit)) {
+    opacity: 0.1;
+  }
+
+  .medal {
+    --m: 110px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--m);
+    height: var(--m);
+    margin: calc(var(--m) / -2) 0 0 calc(var(--m) / -2);
+    border-radius: 50%;
+    z-index: 2;
+    transition: filter var(--dur-3);
+  }
+  .medal__disc {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px var(--gold),
+      0 0 0 5px var(--void-0),
+      0 0 0 6px var(--gold-line),
+      0 12px 40px -10px color-mix(in oklab, var(--c) 70%, transparent);
+    transition:
+      box-shadow var(--dur-3),
+      transform var(--dur-3) var(--ease-out);
+  }
+  .medal__disc :global(picture),
+  .medal__disc :global(img) {
+    width: 100%;
+    height: 100%;
+  }
+  .medal__disc :global(img) {
+    object-fit: cover;
+    transform: scale(1.45);
+    transition: transform 1.2s var(--ease-out);
+  }
+  .medal__disc::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 28%, transparent 40%, rgb(4 5 11 / 0.5) 100%);
+  }
+  .medal:hover .medal__disc,
+  .medal:focus-visible .medal__disc,
+  .medal.is-lit .medal__disc {
+    transform: scale(1.06);
+    box-shadow:
+      0 0 0 1px var(--gold-hi),
+      0 0 0 5px var(--void-0),
+      0 0 0 6px var(--gold),
+      0 12px 50px -6px color-mix(in oklab, var(--c) 90%, transparent);
+  }
+  .medal:hover .medal__disc :global(img),
+  .medal.is-lit .medal__disc :global(img) {
+    transform: scale(1.6);
+  }
+  .smap.is-focus .medal:not(.is-lit) {
+    filter: brightness(0.5) saturate(0.5);
+  }
+  .medal__cap {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 0.9rem);
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .medal[data-cap='top'] .medal__cap {
+    top: auto;
+    bottom: calc(100% + 0.9rem);
+  }
+  .medal[data-cap='right'] .medal__cap,
+  .medal[data-cap='left'] .medal__cap {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .medal[data-cap='right'] .medal__cap {
+    left: calc(100% + 1.2rem);
+    align-items: flex-start;
+  }
+  .medal[data-cap='left'] .medal__cap {
+    left: auto;
+    right: calc(100% + 1.2rem);
+    align-items: flex-end;
+  }
+  .medal__name {
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-1);
+  }
+  .medal__count {
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--c);
+  }
+
+  /* ── Card ────────────────────────────────────────────── */
+  /* a faceted plate: a gold edge layer under a dark layer, both cut at the corners */
+  .card {
+    --k: 16px;
+    grid-column: 9 / span 4;
+    margin-left: clamp(0rem, 2vw, 2rem);
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    padding: 1.9rem;
+    min-height: 30rem;
+  }
+  .card::before,
+  .card::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .card::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(246 223 168 / 0.42), rgb(140 111 62 / 0.16) 40%, rgb(140 111 62 / 0.12) 60%, rgb(246 223 168 / 0.3));
+  }
+  .card::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(120% 60% at 50% 0%, rgb(215 178 108 / 0.07), transparent 60%),
+      linear-gradient(170deg, #121729, #080a13);
+  }
+
+  .pv {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    min-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-6px);
+    transition:
+      opacity 180ms ease-in,
+      transform 180ms ease-in,
+      visibility 0s linear 180ms;
+  }
+  .pv.is-on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 500ms var(--ease-out) 180ms,
+      transform 700ms var(--ease-out) 180ms,
+      visibility 0s;
+  }
+
+  .duo {
+    display: inline-flex;
+    flex: none;
+  }
+  .duo__disc {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px var(--c, var(--gold)),
+      0 0 0 3px var(--void-1);
+  }
+  .duo__disc + .duo__disc {
+    margin-left: -12px;
+  }
+  .duo__disc :global(picture),
+  .duo__disc :global(img) {
+    width: 100%;
+    height: 100%;
+  }
+  .duo__disc :global(img) {
+    object-fit: cover;
+    transform: scale(1.5);
+  }
+  .duo--lg .duo__disc {
+    width: 64px;
+    height: 64px;
+    box-shadow:
+      0 0 0 1px var(--gold),
+      0 0 0 4px var(--void-1);
+  }
+  .duo--lg .duo__disc + .duo__disc {
+    margin-left: -16px;
+  }
+  .duo__img {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .duo__img.is-on {
+    opacity: 1;
+  }
+
+  .notable {
+    display: grid;
+  }
+  .notable__row {
+    display: grid;
+    grid-template-columns: auto 2.6rem 1fr;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.9rem 0;
+    text-align: left;
+    border-bottom: 1px solid var(--gold-faint);
+    transition: background-color var(--dur-3);
+  }
+  .notable li:first-child .notable__row {
+    padding-top: 0.2rem;
+  }
+  .notable__row:hover,
+  .notable__row:focus-visible {
+    background: linear-gradient(90deg, rgb(215 178 108 / 0.08), transparent);
+  }
+  .notable__n {
+    font-size: 2rem;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--gold-hi);
+    text-align: center;
+  }
+  .notable__txt {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .notable__pair {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-1);
+  }
+  .notable__what {
+    color: var(--ink-3);
+    font-size: 0.95rem;
+  }
+  .card__law {
+    font-family: var(--font-display);
+    font-size: 1.45rem;
+    line-height: 1.25;
+    color: var(--ink-1);
+    margin-top: 0.4rem;
+  }
+  .card__legend {
+    display: grid;
+    gap: 0.7rem;
+    color: var(--ink-3);
+    font-size: 0.9rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .card__legend svg {
+    width: 9rem;
+    overflow: visible;
+  }
+  .card__legend .lg-world {
+    fill: #0b0e1a;
+    stroke: var(--gold-line);
+  }
+  .card__legend .lg-thread {
+    fill: none;
+    stroke: url(#lg-legend);
+    stroke-width: 1;
+    opacity: 0.8;
+  }
+  .card__legend .lg-flow {
+    fill: none;
+    stroke: #fff6e2;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-dasharray: 2 40;
+    animation: flow 4s linear infinite;
+  }
+  /* the map draws no running light under reduced motion, so neither does its legend */
+  :global(.reduced) .card__legend .lg-flow {
+    display: none;
+  }
+
+  .banner {
+    position: relative;
+    margin: calc(-1.9rem + 1px) calc(-1.9rem + 1px) 0.2rem;
+    height: 9.5rem;
+    overflow: hidden;
+    clip-path: polygon(15px 0, calc(100% - 15px) 0, 100% 15px, 100% 100%, 0 100%, 0 15px);
+  }
+  .banner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 45%, #0f1424);
+  }
+  .banner__img {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transform: scale(1.06);
+    transition:
+      opacity 0.6s var(--ease-out),
+      transform 1.4s var(--ease-out);
+  }
+  .banner__img.is-on {
+    opacity: 1;
+    transform: none;
+  }
+  .banner__img :global(picture),
+  .banner__img :global(img) {
+    width: 100%;
+    height: 100%;
+  }
+  .banner__img :global(img) {
+    object-fit: cover;
+  }
+  .card__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .card__count {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1;
+    gap: 0.35rem;
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .card__count b {
+    font-size: 2.4rem;
+    font-weight: 300;
+    letter-spacing: 0;
+    color: var(--gold-hi);
+  }
+  .card__kicker {
+    color: var(--c, var(--gold));
+    font-size: 0.68rem;
+  }
+  .card__title {
+    font-size: var(--fs-d3);
+    line-height: 1;
+    margin-top: 0.3rem;
+  }
+  .card__title :global(i) {
+    font-style: normal;
+    color: var(--gold);
+    padding-inline: 0.25em;
+    font-size: 0.7em;
+  }
+  .card__total {
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .card__total b {
+    font-size: 2.2rem;
+    font-weight: 300;
+    letter-spacing: 0;
+    color: var(--gold-hi);
+    margin-right: 0.3rem;
+  }
+  .dest {
+    display: grid;
+    padding-top: 0.3rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .dest :global(li) {
+    display: grid;
+    grid-template-columns: 0.9rem 5.6rem minmax(0, 1fr) 1.6rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid rgb(215 178 108 / 0.06);
+    animation: dest-in 0.6s var(--ease-out) both;
+    animation-delay: var(--d);
+  }
+  @keyframes dest-in {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+  }
+  .dest :global(.ricon) {
+    width: 12px;
+    height: 18px;
+    overflow: visible;
+  }
+  .dest :global(.ricon path) {
+    fill: #05060c;
+    stroke: var(--bc);
+    stroke-width: 1;
+    filter: drop-shadow(0 0 3px var(--bc));
+  }
+  .dest :global(.dest__name) {
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-1);
+  }
+  /* a tally: one small mark per Scar */
+  .dest :global(.tally) {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .dest :global(.tally i) {
+    width: 4px;
+    height: 13px;
+    border-radius: 1px;
+    background: var(--bc);
+    box-shadow: 0 0 6px var(--bc);
+    opacity: 0.9;
+  }
+  .dest :global(.tally em) {
+    font-style: normal;
+    color: var(--ink-4);
+  }
+  .dest :global(.n) {
+    text-align: right;
+    font-size: 1.05rem;
+    font-weight: 300;
+    color: var(--ink-1);
+  }
+
+  .pairhead {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.1rem;
+  }
+  .pairhead .card__title {
+    font-size: clamp(1.9rem, 1.4rem + 1vw, 2.4rem);
+    overflow-wrap: anywhere;
+  }
+  .known {
+    display: grid;
+    gap: 0.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--gold-faint);
+  }
+  .known .label {
+    color: var(--ink-3);
+    font-size: 0.66rem;
+  }
+  .known__name {
+    font-size: 1.7rem;
+    color: var(--gold-hi);
+  }
+  .card__note {
+    color: var(--ink-2);
+  }
+
+  /* ── Who walks through ───────────────────────────────── */
+  .who {
+    margin-top: clamp(4rem, 7vw, 6rem);
+    display: grid;
+    gap: 1.75rem;
+  }
+  .who__title {
+    color: var(--gold);
+    text-align: center;
+  }
+  .who__list {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 1px solid var(--gold-faint);
+  }
+  .who__item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 1.75rem 1.4rem 1.5rem;
+    transition: background-color var(--dur-3);
+  }
+  .who__item + .who__item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 1.75rem;
+    bottom: 1.5rem;
+    width: 1px;
+    background: var(--gold-faint);
+  }
+  .who__item::after {
+    content: '';
+    position: absolute;
+    left: 1.4rem;
+    top: -4px;
+    width: 7px;
+    height: 7px;
+    background: var(--void-0);
+    border: 1px solid var(--gold-line);
+    transform: rotate(45deg);
+    transition:
+      background-color var(--dur-3),
+      border-color var(--dur-3),
+      transform var(--dur-3) var(--ease-snap);
+  }
+  .who__item:hover {
+    background: linear-gradient(180deg, var(--gold-faint), transparent 70%);
+  }
+  .who__item:hover::after {
+    background: var(--gold);
+    border-color: var(--gold);
+    transform: rotate(45deg) scale(1.25);
+  }
+  .who__name {
+    font-size: 1.55rem;
+    line-height: 1.05;
+  }
+  .who__tag {
+    color: var(--gold);
+    font-size: 0.66rem;
+  }
+  .who__text {
+    color: var(--ink-3);
+    font-size: 0.95rem;
+    margin-top: 0.5rem;
+    transition: color var(--dur-3);
+  }
+  .who__item:hover .who__text {
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 1100px) {
+    /* only the open view sets the card's height, so a short view leaves no empty tail */
+    .pv:not(.is-on) {
+      position: absolute;
+      inset: 1.9rem;
+    }
+    .scars__title,
+    .scars__lead,
+    .smap__board,
+    .card {
+      grid-column: 1 / -1;
+    }
+    .scars__lead {
+      margin-top: 1.25rem;
+    }
+    .card {
+      margin-top: 2rem;
+      min-height: 0;
+    }
+    .who__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 2rem;
+      border-top: 0;
+    }
+    /* each entry gets its own line, with the diamond sitting on it */
+    .who__item {
+      border-top: 1px solid var(--gold-faint);
+    }
+    .who__item + .who__item::before {
+      display: none;
+    }
+  }
+  @media (max-width: 720px) {
+    .smap__board {
+      aspect-ratio: 0.8;
+    }
+    .medal__name {
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+    }
+    .medal__count {
+      font-size: 0.56rem;
+    }
+    .card {
+      padding: 1.4rem;
+    }
+    .banner {
+      margin: -1.4rem -1.4rem 0;
+    }
+    .who__list {
+      grid-template-columns: 1fr;
+    }
+    .who__item {
+      padding-inline: 0;
+    }
+    .who__item::after {
+      left: 0;
+    }
+  }
+</style>
+
+<script>
+  import { initScarsMap } from '~/scripts/home/scars-map';
+  const el = document.querySelector<HTMLElement>('[data-smap]');
+  if (el) initScarsMap(el);
+</script>

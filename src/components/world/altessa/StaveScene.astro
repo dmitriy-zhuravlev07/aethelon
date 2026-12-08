@@ -1,0 +1,486 @@
+---
+/**
+ * The scene of "Make a stave", drawn in code: our deck at the edge of a floating island, an enemy ship across
+ * the gap, a far island high up to the right, and the sea of clouds a long way down. Every part a stave can move
+ * is marked data-s="…" and drawn in scene coordinates (800 × 500), so the effects in stave-fx.ts can move and
+ * turn things around points on the scene. Two empty layers take the effects: one behind the ships, one in front.
+ * Everything but the vignette sits in one camera group (data-s="cam") that an effect can push in on or shake.
+ */
+import { AT, FIG, place, barrel } from './stave-art';
+import { RUNES } from './runes';
+
+/* the cloud sea: a bumpy edge that repeats every 800 units, drawn twice so it can drift forever */
+function cloudEdge(y: number, amp: number, seed: number, step: number) {
+  let s = seed;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const pts: number[] = [];
+  for (let x = 0; x <= 800; x += step) pts.push(x === 800 ? pts[0] : rnd());
+  let d = `M0 ${y - pts[0] * amp}`;
+  for (let i = 1; i < pts.length; i++) {
+    const x0 = (i - 1) * step;
+    const x1 = i * step;
+    d += ` Q${x0 + step / 2} ${y - amp * 1.6 - pts[i] * amp} ${x1} ${y - pts[i] * amp}`;
+  }
+  const one = d;
+  const two = one.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_, x, yy) => `${+x + 800} ${yy}`).replace(/^M/, 'L');
+  return `${one} ${two} L1600 520 L0 520 Z`;
+}
+const cloudsBack = cloudEdge(404, 7, 11, 50);
+const cloudsMid = cloudEdge(424, 9, 29, 70);
+const cloudsFront = cloudEdge(452, 12, 53, 95);
+
+/* streaks of wind across the sky */
+const wind = Array.from({ length: 12 }, (_, i) => {
+  const y = 70 + ((i * 137) % 300);
+  const len = 40 + ((i * 53) % 80);
+  return { y, len, dur: 5 + ((i * 7) % 6), del: -((i * 1.7) % 9) };
+});
+
+const ourHull = 'M36 290 L112 290 L114 308 L362 308 Q376 306 386 296 L391 299 Q378 336 336 358 Q226 377 112 367 Q60 359 44 326 Z';
+const foeHull = 'M470 284 Q480 289 490 296 L830 296 L830 352 Q700 362 562 354 Q506 346 474 300 Z';
+const island = 'M-80 196 Q-40 176 0 182 Q40 168 84 178 Q122 176 150 198 Q196 226 238 268 Q228 300 206 330 Q170 372 128 404 Q96 428 70 446 Q46 420 14 396 Q-30 366 -80 340 Z';
+const rim = 'M-80 196 Q-40 176 0 182 Q40 168 84 178 Q122 176 150 198 Q196 226 238 268';
+const bits = [
+  'M-8 184 L18 174 L40 182 L30 196 L2 196 Z',
+  'M92 178 L116 174 L134 186 L122 198 L100 196 Z',
+  'M168 210 L192 214 L210 232 L196 244 L174 234 Z',
+];
+const shards = [
+  'M62 440 L70 432 L78 440 L71 474 Z',
+  'M30 408 L36 402 L42 408 L37 432 Z',
+  'M116 402 L123 396 L130 402 L124 430 Z',
+  'M90 428 L95 423 L100 428 L96 448 Z',
+];
+const oldStave = [
+  { id: 'tal', x: -20, y: 180 },
+  { id: 'mer', x: 30, y: 170 },
+  { id: 'ren', x: 104, y: 172 },
+  { id: 'tal', x: 152, y: 196 },
+  { id: 'mer', x: 204, y: 232 },
+].map((p) => ({ ...p, r: RUNES.find((r) => r.id === p.id)! }));
+/* long, thin rays of the low sun fanning up from behind the cloud sea */
+const rays = [-62, -44, -30, -14, 4, 22, 40].map((a, i) => {
+  const r0 = (a * Math.PI) / 180 - Math.PI / 2;
+  const w = 0.035 + (i % 3) * 0.012;
+  const L = 560;
+  const p = (t: number) => `${(610 + Math.cos(r0 + t) * L).toFixed(1)} ${(430 + Math.sin(r0 + t) * L).toFixed(1)}`;
+  return `M610 430 L${p(-w)} L${p(w)} Z`;
+});
+const bA = barrel(AT.barrelA.x, AT.barrelA.y);
+const bB = barrel(AT.barrelB.x, AT.barrelB.y);
+const fB = barrel(AT.foeBarrel.x, AT.foeBarrel.y);
+const me = AT.me;
+const fa = AT.foeA;
+const fb = AT.foeB;
+---
+
+<svg class="sc" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-scene-svg>
+  <defs>
+    <linearGradient id="st-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#091a31"></stop>
+      <stop offset="0.36" stop-color="#1b426a"></stop>
+      <stop offset="0.62" stop-color="#4f7c9f"></stop>
+      <stop offset="0.78" stop-color="#a9b2b2"></stop>
+      <stop offset="0.86" stop-color="#ead6b3"></stop>
+    </linearGradient>
+    <radialGradient id="st-sun" cx="610" cy="430" r="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe4b4" stop-opacity="0.75"></stop>
+      <stop offset="0.45" stop-color="#f3c99a" stop-opacity="0.22"></stop>
+      <stop offset="1" stop-color="#f3c99a" stop-opacity="0"></stop>
+    </radialGradient>
+    <linearGradient id="st-cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf3e4"></stop>
+      <stop offset="1" stop-color="#d8c6ae"></stop>
+    </linearGradient>
+    <linearGradient id="st-cloud-back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9dcc6"></stop>
+      <stop offset="1" stop-color="#b9a896"></stop>
+    </linearGradient>
+    <linearGradient id="st-rock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d4864"></stop>
+      <stop offset="0.5" stop-color="#1d3249"></stop>
+      <stop offset="1" stop-color="#132236"></stop>
+    </linearGradient>
+    <linearGradient id="st-ochre" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9c6f37"></stop>
+      <stop offset="0.55" stop-color="#d9a95f"></stop>
+      <stop offset="1" stop-color="#f0c987"></stop>
+    </linearGradient>
+    <linearGradient id="st-terra" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8a4a2e"></stop>
+      <stop offset="0.6" stop-color="#c0704a"></stop>
+      <stop offset="1" stop-color="#de9a6e"></stop>
+    </linearGradient>
+    <linearGradient id="st-sail-shade" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0" stop-color="#fff2d2" stop-opacity="0.28"></stop>
+      <stop offset="0.45" stop-color="#fff2d2" stop-opacity="0"></stop>
+      <stop offset="1" stop-color="#3a220c" stop-opacity="0.42"></stop>
+    </linearGradient>
+    <linearGradient id="st-hull" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a2a40"></stop>
+      <stop offset="0.35" stop-color="#0c1626"></stop>
+      <stop offset="1" stop-color="#070d18"></stop>
+    </linearGradient>
+    <linearGradient id="st-haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7f9fbd" stop-opacity="0.75"></stop>
+      <stop offset="1" stop-color="#b9b6ac" stop-opacity="0.2"></stop>
+    </linearGradient>
+    <linearGradient id="st-ray" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffe9c4" stop-opacity="0.16"></stop>
+      <stop offset="1" stop-color="#ffe9c4" stop-opacity="0"></stop>
+    </linearGradient>
+    <radialGradient id="st-vignette" cx="50%" cy="48%" r="72%">
+      <stop offset="0.62" stop-color="#040a16" stop-opacity="0"></stop>
+      <stop offset="1" stop-color="#040a16" stop-opacity="0.55"></stop>
+    </radialGradient>
+    <radialGradient id="st-glow-violet">
+      <stop offset="0" stop-color="#e6dcff" stop-opacity="0.9"></stop>
+      <stop offset="1" stop-color="#c2b4ea" stop-opacity="0"></stop>
+    </radialGradient>
+  </defs>
+
+  <!-- the camera: everything on the scene moves with it when a stave pulls the view in or shakes it -->
+  <g data-s="cam">
+  <rect x="-80" y="-80" width="960" height="660" fill="url(#st-sky)"></rect>
+  <rect x="-80" y="-80" width="960" height="660" fill="url(#st-sun)"></rect>
+
+  <!-- long rays of the low sun, coming up through the cloud sea -->
+  <g class="sc-rays">
+    {rays.map((d) => <path d={d} fill="url(#st-ray)"></path>)}
+  </g>
+
+  <!-- far islands in the haze, for depth -->
+  <g class="sc-haze">
+    <path d={place('M-34 0 Q-20 -6 -4 -3 Q14 -7 34 0 Q26 10 14 16 L8 30 L2 24 L-4 38 L-9 22 L-18 16 Q-28 9 -34 0 Z', 452, 352)} fill="url(#st-haze)"></path>
+    <path d={place('M6 -3 L6 -16 L9 -16 L9 -3 Z M-14 -3 Q-16 -10 -11 -12 Q-7 -10 -9 -3 Z', 452, 352)} fill="#7f9fbd" opacity="0.6"></path>
+    <path d={place('M-20 0 Q-10 -4 0 -2 Q10 -5 20 0 Q14 7 6 10 L2 20 L-3 12 Q-14 8 -20 0 Z', 742, 118)} fill="url(#st-haze)" opacity="0.7"></path>
+  </g>
+
+  <!-- the far island that answers signals -->
+  <g class="sc-far" data-s="farIsle">
+    <!-- a rock torn upwards: a flat top with a watchtower and two trees, a ragged root underneath -->
+    <path d={place('M-30 0 Q-18 -3 -6 -1 Q8 -4 30 0 Q26 6 18 9 L14 15 L8 14 L4 24 L0 21 L-3 28 L-7 17 L-13 15 L-18 8 Q-26 5 -30 0 Z', AT.farIsle.x, AT.farIsle.y)} fill="#3f5f80" opacity="0.85"></path>
+    <path d={place('M8 -1 L8 -14 L7 -14 L7 -16 L13 -16 L13 -14 L12 -14 L12 -1 Z M-20 -1 Q-22 -7 -18 -9 Q-14 -8 -15 -1 Z M-12 -1 Q-14 -5 -11 -7 Q-8 -6 -9 -1 Z', AT.farIsle.x, AT.farIsle.y)} fill="#3f5f80" opacity="0.85"></path>
+    <path d={place('M2 25 L4 22 L6 25 L4 33 Z M-6 21 L-4 19 L-2 21 L-4 27 Z', AT.farIsle.x, AT.farIsle.y)} fill="#c2b4ea" opacity="0.75"></path>
+    <path d={`M${AT.farIsle.x - 46} ${AT.farIsle.y + 20} Q${AT.farIsle.x - 10} ${AT.farIsle.y + 15} ${AT.farIsle.x + 40} ${AT.farIsle.y + 19}`} fill="none" stroke="#e9dcc6" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round"></path>
+    <circle data-s="farLight" cx={AT.farLight.x} cy={AT.farLight.y} r="2" fill="#fff3d6" opacity="0"></circle>
+  </g>
+
+  <!-- the wind -->
+  <g class="sc-wind" data-s="wind">
+    {wind.map((w) => <line x1="0" y1={w.y} x2={w.len} y2={w.y - w.len * 0.06} style={`--d:${w.dur}s;--del:${w.del}s`}></line>)}
+  </g>
+
+  <!-- the cloud sea, three banks drifting at their own pace -->
+  <g data-s="clouds">
+    <path class="sc-cloud sc-cloud--back" d={cloudsBack} fill="url(#st-cloud-back)"></path>
+    <path class="sc-cloud sc-cloud--mid" d={cloudsMid} fill="url(#st-cloud)" opacity="0.92"></path>
+    <path class="sc-cloud sc-cloud--mid sc-cloud__lip" d={cloudsMid}></path>
+  </g>
+
+  <g data-s="fxBack"></g>
+
+  <!-- our island, behind our ship -->
+  <g data-s="island">
+    <path d={island} fill="url(#st-rock)"></path>
+    <path d={rim} fill="none" stroke="#d8b48a" stroke-opacity="0.4" stroke-width="1.4"></path>
+    <path d="M60 180 L60 136 L56 136 L56 129 L59 129 L59 125 L62 125 L62 129 L70 129 L70 125 L73 125 L73 129 L76 129 L76 136 L72 136 L72 180 Z" fill="#1a2f47"></path>
+    <rect x="64.5" y="142" width="3" height="5" fill="#ffd79a" class="sc-lamp"></rect>
+    <path data-s="islandCrack" d="M44 172 L54 226 L42 280 L58 330 L50 400 M128 180 L118 240 L134 300 L122 380 M200 232 L176 280" fill="none" stroke="#fff1cf" stroke-width="1.4" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" opacity="0.9"></path>
+    {bits.map((d) => <path data-s="bit" d={d} fill="#1d3047" stroke="#d8b48a" stroke-opacity="0.3" stroke-width="1"></path>)}
+    {shards.map((d) => <path data-s="shard" d={d} fill="#c9bcf0" fill-opacity="0.8" stroke="#efe9ff" stroke-width="0.8"></path>)}
+    <g data-s="oldStave" opacity="0">
+      {
+        oldStave.map((p) => (
+          <g transform={`translate(${p.x} ${p.y}) scale(0.26)`}>
+            <path class="sc-old" d={p.r.axis}></path>
+            <path class="sc-old" d={p.r.marks}></path>
+          </g>
+        ))
+      }
+    </g>
+    <path d="M222 254 L222 268" stroke="#0a1322" stroke-width="2.4"></path>
+    <path data-s="moor" d="M222 262 Q170 300 114 292" fill="none" stroke="#0a1322" stroke-width="1.3"></path>
+    <path data-s="moor" d="M218 266 Q150 306 100 292" fill="none" stroke="#0a1322" stroke-width="1.3"></path>
+  </g>
+
+  <!-- our ship -->
+  <g class="sc-bob sc-bob--ours">
+    <g data-s="ours">
+      <ellipse class="sc-keel" cx="222" cy="370" rx="26" ry="9" fill="url(#st-glow-violet)"></ellipse>
+      <path d="M200 30 L388 297 M200 30 L40 288 M200 62 L150 307 M200 62 L252 307 M200 62 L118 300" class="sc-rig"></path>
+      <path d="M200 308 L200 26" class="sc-mast"></path>
+      <path d="M130 88 L270 88 M158 48 L242 48" class="sc-spar"></path>
+      <g data-s="ourSail">
+        <path d="M134 90 L266 90 Q284 162 262 234 L138 234 Q152 162 134 90 Z" fill="url(#st-ochre)"></path>
+        <path d="M134 90 L266 90 Q284 162 262 234 L138 234 Q152 162 134 90 Z" fill="url(#st-sail-shade)"></path>
+        <path d="M162 50 L238 50 Q250 67 236 84 L164 84 Q171 67 162 50 Z" fill="url(#st-ochre)"></path>
+        <path d="M162 50 L238 50 Q250 67 236 84 L164 84 Q171 67 162 50 Z" fill="url(#st-sail-shade)"></path>
+        <path class="sc-seam" d="M167 91 Q176 162 168 233 M200 92 L202 232 M233 91 Q246 162 236 233 M150 142 Q205 150 272 140 M146 188 Q205 196 270 186"></path>
+        <path class="sc-seam" d="M187 51 Q193 67 189 83 M213 51 Q221 67 215 83"></path>
+      </g>
+      <g class="sc-pennant"><path data-s="ourPennant" d="M200 26 Q222 22 244 30 Q222 31 200 36 Z" fill="#e8c27a"></path></g>
+      <path d={ourHull} fill="url(#st-hull)"></path>
+      <path class="sc-plank" d="M60 330 Q200 344 382 304 M78 350 Q210 362 360 330"></path>
+      <path class="sc-port" d="M132 318 h9 v6 h-9 Z M172 320 h9 v6 h-9 Z M212 320 h9 v6 h-9 Z M252 318 h9 v6 h-9 Z M292 315 h9 v6 h-9 Z"></path>
+      <path class="sc-rail" d="M118 308 V298 M150 308 V298 M182 308 V298 M244 308 V298 M276 308 V298 M118 298 H290"></path>
+      <path d="M36 290 L112 290 L114 308 L362 308 Q376 306 386 296" fill="none" stroke="#e5c08a" stroke-opacity="0.42" stroke-width="1.2"></path>
+      <circle cx="40" cy="282" r="3.2" fill="#ffd79a" class="sc-lamp"></circle>
+      <g data-s="barrelA">
+        <path d={bA.body} fill="#1a2a3e"></path>
+        <path d={bA.hoops} stroke="#8f744a" stroke-width="1.2"></path>
+      </g>
+      <g data-s="barrelB">
+        <path d={bB.body} fill="#1a2a3e"></path>
+        <path d={bB.hoops} stroke="#8f744a" stroke-width="1.2"></path>
+      </g>
+      <g data-s="me">
+        <path d={place(FIG.backArm, me.x, me.y)} class="sc-fig"></path>
+        <path d={place(FIG.body, me.x, me.y)} class="sc-fig"></path>
+        <circle cx={me.x} cy={me.y - 51} r="5.2" class="sc-fig"></circle>
+        <path d={place(FIG.meHair, me.x, me.y)} class="sc-fig"></path>
+        <g data-s="meArm">
+          <path d={place(FIG.meArm, me.x, me.y)} class="sc-fig"></path>
+          <path d={place(FIG.meBracer, me.x, me.y)} fill="#c9bcf0"></path>
+          <circle data-s="meGlow" cx={AT.hand.x} cy={AT.hand.y} r="7" fill="url(#st-glow-violet)" class="sc-bracer"></circle>
+        </g>
+      </g>
+    </g>
+  </g>
+
+  <!-- their ship -->
+  <g class="sc-bob sc-bob--foe">
+    <g data-s="foe">
+      <path data-s="foeRig" d="M652 26 L478 290 M652 58 L602 296 M652 58 L700 296" class="sc-rig"></path>
+      <path d="M652 296 L652 22" class="sc-mast"></path>
+      <g data-s="foeSwing">
+        <path data-s="foeSail" d="M656 66 L760 84 Q778 170 770 250 L656 252 Z" fill="url(#st-terra)"></path>
+        <path d="M656 66 L760 84 Q778 170 770 250 L656 252 Z" fill="url(#st-sail-shade)"></path>
+        <path class="sc-seam" d="M690 72 Q698 160 690 252 M724 78 Q736 165 728 251 M658 130 Q716 138 772 130 M658 192 Q716 198 774 190"></path>
+        <path d="M652 64 L764 82" class="sc-spar"></path>
+        <path data-s="boom" d="M650 254 L780 254" class="sc-spar"></path>
+      </g>
+      <g class="sc-pennant sc-pennant--foe"><path data-s="foePennant" d="M652 22 Q676 18 700 26 Q676 27 652 32 Z" fill="#c8764e"></path></g>
+      <path d={foeHull} fill="url(#st-hull)"></path>
+      <path class="sc-plank" d="M486 312 Q620 322 830 314 M512 334 Q650 344 830 336"></path>
+      <path class="sc-port" d="M560 304 h9 v6 h-9 Z M610 305 h9 v6 h-9 Z M660 305 h9 v6 h-9 Z M710 305 h9 v6 h-9 Z M760 305 h9 v6 h-9 Z"></path>
+      <path class="sc-rail" d="M540 296 V287 M580 296 V287 M690 296 V287 M740 296 V287 M790 296 V287 M540 287 H800"></path>
+      <path d="M474 300 Q480 289 490 296 L830 296" fill="none" stroke="#e5c08a" stroke-opacity="0.35" stroke-width="1.2"></path>
+      <g data-s="crates">
+        <path d={place('M-16 0 L-16 -26 L14 -26 L14 0 Z M-10 -26 L-10 -42 L10 -42 L10 -26', AT.crates.x, AT.crates.y)} fill="#1a2a3e"></path>
+        <path d={place('M-16 -13 L14 -13 M-10 -34 L10 -34', AT.crates.x, AT.crates.y)} stroke="#8f744a" stroke-width="1"></path>
+      </g>
+      <g data-s="foeBarrel">
+        <path d={fB.body} fill="#1a2a3e"></path>
+        <path d={fB.hoops} stroke="#8f744a" stroke-width="1.2"></path>
+      </g>
+      <g data-s="foeB">
+        <path d={place(FIG.crouch, fb.x, fb.y, true)} class="sc-fig sc-fig--foe"></path>
+        <circle cx={fb.x - 2} cy={fb.y - 44} r="5" class="sc-fig sc-fig--foe"></circle>
+        <path d={place(FIG.crouchArm, fb.x, fb.y, true)} class="sc-fig sc-fig--foe"></path>
+        <path data-s="hook" d={place(FIG.grapnel, fb.x, fb.y, true)} fill="none" stroke="#9aa4ad" stroke-width="1.6" stroke-linecap="round"></path>
+      </g>
+      <g data-s="foeA">
+        <path d={place(FIG.backArm, fa.x, fa.y, true)} class="sc-fig sc-fig--foe"></path>
+        <path d={place(FIG.body, fa.x, fa.y, true)} class="sc-fig sc-fig--foe"></path>
+        <circle cx={fa.x} cy={fa.y - 51} r="5.2" class="sc-fig sc-fig--foe"></circle>
+        <path data-s="hat" d={place(FIG.hat, fa.x, fa.y, true)} class="sc-fig sc-fig--foe"></path>
+        <path data-s="foeArm" d={place(FIG.foeArm, fa.x, fa.y, true)} class="sc-fig sc-fig--foe"></path>
+        <g data-s="blade">
+          <path d={place(FIG.blade, fa.x, fa.y, true)} stroke="#dfe5ea" stroke-width="1.8" stroke-linecap="round"></path>
+          <path d={place(FIG.guard, fa.x, fa.y, true)} stroke="#c9a76a" stroke-width="1.6" stroke-linecap="round"></path>
+        </g>
+      </g>
+    </g>
+  </g>
+
+  <!-- the nearest bank of cloud drifts in front of the hulls' undersides -->
+  <path class="sc-cloud sc-cloud--front" d={cloudsFront} fill="url(#st-cloud)"></path>
+  <path class="sc-cloud sc-cloud--front sc-cloud__lip" d={cloudsFront}></path>
+
+  <g data-s="fx"></g>
+  </g>
+
+  <rect class="sc-vignette" x="-80" y="-80" width="960" height="660" fill="url(#st-vignette)"></rect>
+</svg>
+
+<style>
+  .sc {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .sc-rig {
+    fill: none;
+    stroke: #0a1322;
+    stroke-opacity: 0.85;
+    stroke-width: 1.1;
+  }
+  .sc-mast {
+    stroke: #0a1322;
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .sc-spar {
+    stroke: #0a1322;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+  }
+  .sc-fig {
+    fill: #060c17;
+  }
+  .sc-fig--foe {
+    fill: #0a1220;
+  }
+  .sc-seam {
+    fill: none;
+    stroke: #5a3a18;
+    stroke-opacity: 0.28;
+    stroke-width: 0.9;
+  }
+  .sc-plank {
+    fill: none;
+    stroke: #3c5574;
+    stroke-opacity: 0.45;
+    stroke-width: 0.8;
+  }
+  .sc-port {
+    fill: #04080f;
+    stroke: #c9a76a;
+    stroke-opacity: 0.35;
+    stroke-width: 0.6;
+  }
+  .sc-rail {
+    fill: none;
+    stroke: #0a1322;
+    stroke-width: 1.6;
+  }
+  .sc-cloud__lip {
+    fill: none;
+    stroke: #fffaf0;
+    stroke-opacity: 0.55;
+    stroke-width: 1.4;
+  }
+  .sc-rays {
+    mix-blend-mode: screen;
+    animation: sc-rays 9s ease-in-out infinite;
+  }
+  @keyframes sc-rays {
+    50% {
+      opacity: 0.55;
+    }
+  }
+  .sc-haze {
+    animation: sc-bob 11s ease-in-out -6s infinite;
+  }
+  .sc-vignette {
+    pointer-events: none;
+  }
+  .sc-old {
+    fill: none;
+    stroke: #fff1cf;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* the wind: thin streaks crossing the sky, left to right */
+  .sc-wind line {
+    stroke: #eef4f8;
+    stroke-opacity: 0.22;
+    stroke-width: 1;
+    stroke-linecap: round;
+    animation: sc-wind var(--d) linear infinite;
+    animation-delay: var(--del);
+    transition: stroke-opacity 0.8s;
+  }
+  @keyframes sc-wind {
+    from {
+      transform: translateX(-140px);
+    }
+    to {
+      transform: translateX(900px);
+    }
+  }
+  /* calm: the streaks stop and fade */
+  :global(.st.is-calm) .sc-wind line {
+    animation-play-state: paused;
+    stroke-opacity: 0;
+  }
+
+  .sc-cloud--back {
+    animation: sc-drift 160s linear infinite;
+  }
+  .sc-cloud--mid {
+    animation: sc-drift 110s linear infinite;
+  }
+  .sc-cloud--front {
+    animation: sc-drift 75s linear infinite;
+  }
+  @keyframes sc-drift {
+    to {
+      transform: translateX(-800px);
+    }
+  }
+
+  .sc-bob--ours {
+    animation: sc-bob 6.5s ease-in-out infinite;
+  }
+  .sc-bob--foe {
+    animation: sc-bob 7.4s ease-in-out -2.5s infinite;
+  }
+  .sc-far {
+    animation: sc-bob 9s ease-in-out -4s infinite;
+  }
+  @keyframes sc-bob {
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+
+  .sc-pennant {
+    transform-box: fill-box;
+    transform-origin: 0% 50%;
+    animation: sc-flutter 1.6s ease-in-out infinite;
+  }
+  .sc-pennant--foe {
+    animation-duration: 1.4s;
+  }
+  @keyframes sc-flutter {
+    50% {
+      transform: scaleX(0.9) skewY(3deg);
+    }
+  }
+  :global(.st.is-calm) .sc-pennant {
+    animation-play-state: paused;
+  }
+
+  .sc-keel,
+  .sc-bracer {
+    animation: sc-pulse 3.2s ease-in-out infinite;
+  }
+  @keyframes sc-pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+  .sc-lamp {
+    filter: drop-shadow(0 0 3px #ffcf86);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sc-wind line,
+    .sc-cloud,
+    .sc-bob,
+    .sc-far,
+    .sc-pennant,
+    .sc-keel,
+    .sc-bracer,
+    .sc-rays,
+    .sc-haze {
+      animation: none;
+    }
+  }
+</style>

@@ -1,0 +1,398 @@
+---
+import '~/styles/global.css';
+import Header from '~/components/Header.astro';
+import Footer from '~/components/Footer.astro';
+import Preloader from '~/components/Preloader.astro';
+import QuizModal from '~/components/QuizModal.astro';
+import fontDisplay from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2?url';
+import fontText from '@fontsource-variable/jost/files/jost-latin-wght-normal.woff2?url';
+// Ukrainian and Russian pages are mostly Cyrillic: preload that part of the fonts instead
+import fontDisplayCyr from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-cyrillic-wght-normal.woff2?url';
+import fontTextCyr from '@fontsource-variable/jost/files/jost-cyrillic-wght-normal.woff2?url';
+import { t, type Locale } from '~/i18n';
+
+interface Props {
+  lang: Locale;
+  title?: string;
+  description?: string;
+  /** Page tint (a world accent); defaults to gold */
+  tint?: string;
+  /** A world page swaps the cosmos for its own sky and palette */
+  theme?: 'ossmark' | 'ylmara' | 'twain' | 'revenne' | 'altessa';
+  /** the footer's orbit of cycles with its invitation; on by default where there is no world theme */
+  orbit?: boolean;
+  /** only the sky and the page itself: no header, footer or quiz (the 404, which serves every language) */
+  bare?: boolean;
+}
+const { lang, title, description, tint, theme, orbit = !theme, bare = false } = Astro.props;
+const d = t(lang);
+const pageTitle = title ? `${title} · ${d.meta.siteName}` : d.meta.homeTitle;
+const desc = description ?? d.meta.homeDescription;
+const ogImage = new URL('/og.jpg', Astro.site ?? Astro.url).href;
+---
+
+<!doctype html>
+<html lang={lang} class="no-js" data-ui={JSON.stringify(d.ui)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={desc} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:type" content="website" />
+    <!-- the share picture: the home hero with the planet (public/og.jpg, 2400×1260); messengers need a full address,
+         so it is built from `site` in astro.config.mjs — set that to the real domain when the site is hosted -->
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1260" />
+    <meta property="og:image:alt" content={d.meta.siteName} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="theme-color" content="#04050b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href={lang === 'en' ? fontDisplay : fontDisplayCyr} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={lang === 'en' ? fontText : fontTextCyr} as="font" type="font/woff2" crossorigin />
+    <script is:inline>
+      document.documentElement.classList.remove('no-js');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('reduced');
+    </script>
+    <script is:inline>
+      /* Loading veil (components/Preloader.astro). Lifts when the fonts, the hero painting and the first frame are
+         ready, or after 3.5 s at most; then removes `pl-wait` and fires `aeth:reveal` for the hero intros. */
+      (function () {
+        var d = document;
+        var h = d.documentElement;
+        var reduced = h.classList.contains('reduced');
+        var seen = false;
+        try {
+          seen = sessionStorage.getItem('aethelon:veil') === '1';
+          sessionStorage.setItem('aethelon:veil', '1');
+        } catch (e) {}
+        h.classList.add('pl-wait');
+        if (seen) h.classList.add('pl-quick');
+        var t0 = performance.now();
+        var min = seen || reduced ? 0 : 700;
+        var done = false;
+        function lift() {
+          if (done) return;
+          done = true;
+          setTimeout(function () {
+            h.classList.add('pl-out');
+            h.classList.remove('pl-wait');
+            window.__aethRevealed = true;
+            d.dispatchEvent(new Event('aeth:reveal'));
+            setTimeout(function () {
+              h.classList.add('pl-gone');
+            }, 1200);
+          }, Math.max(0, min - (performance.now() - t0)));
+        }
+        setTimeout(lift, 3500);
+        function ready() {
+          // the hero painting: loaded, then decoded (decode can stall in a hidden tab, so it gets a short leash)
+          var waits = [].map.call(d.querySelectorAll('[data-pl-img] img'), function (img) {
+            return new Promise(function (resolve) {
+              function decoded() {
+                if (img.decode) img.decode().then(resolve, resolve);
+                else resolve();
+                setTimeout(resolve, 300);
+              }
+              if (img.complete) decoded();
+              else {
+                img.addEventListener('load', decoded, { once: true });
+                img.addEventListener('error', resolve, { once: true });
+              }
+            });
+          });
+          if (d.fonts && d.fonts.load) {
+            waits.push(d.fonts.load('500 1em "Cormorant Garamond Variable"'), d.fonts.load('400 1em "Jost Variable"'));
+          }
+          Promise.all(waits)
+            .catch(function () {})
+            .then(function () {
+              // one painted frame under the veil (canvases drawn), with a timer in case frames are throttled
+              requestAnimationFrame(function () {
+                requestAnimationFrame(lift);
+              });
+              setTimeout(lift, 150);
+            });
+        }
+        if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', ready);
+        else ready();
+      })();
+    </script>
+  </head>
+  <body class:list={[theme && `theme-${theme}`]} style={tint ? `--tint:${tint}` : undefined}>
+    <Preloader />
+    <div class="cosmos" aria-hidden="true">
+      {
+        theme ? (
+          <canvas class="cosmos__stars" data-worldbg={theme} />
+        ) : (
+          <>
+            <div class="cosmos__nebula" data-nebula />
+            <canvas class="cosmos__stars" data-cosmos />
+          </>
+        )
+      }
+    </div>
+
+    <a class="skip-link" href="#main">{d.nav.skip}</a>
+    {!bare && <Header lang={lang} />}
+    <main id="main">
+      <slot />
+    </main>
+    {!bare && <Footer lang={lang} orbit={orbit} />}
+    {!bare && <QuizModal lang={lang} />}
+
+    <div class="cur" data-cursor-root aria-hidden="true">
+      <div class="cur__sparks"></div>
+      <div class="cur__ring">
+        <svg viewBox="-24 -24 48 48">
+          <circle r="15" fill="none" stroke="currentColor" stroke-width="0.8" stroke-dasharray="20 3.6"></circle>
+          <path d="M0 -20 L1.6 -16.6 L0 -13.2 L-1.6 -16.6Z M20 0 L16.6 1.6 L13.2 0 L16.6 -1.6Z M0 20 L-1.6 16.6 L0 13.2 L1.6 16.6Z M-20 0 L-16.6 -1.6 L-13.2 0 L-16.6 1.6Z" fill="currentColor"></path>
+        </svg>
+      </div>
+      <div class="cur__star">
+        <svg viewBox="-10 -10 20 20">
+          <path d="M0 -9 L1.4 -1.4 L9 0 L1.4 1.4 L0 9 L-1.4 1.4 L-9 0 L-1.4 -1.4Z" fill="currentColor"></path>
+        </svg>
+      </div>
+      <div class="cur__glow"></div>
+      <div class="cur__drag">
+        <svg viewBox="0 0 64 16"><path d="M8 3 L2 8 L8 13 M56 3 L62 8 L56 13"></path></svg>
+      </div>
+    </div>
+
+    <script>
+      import { initScroll } from '~/scripts/core';
+      import { initCosmos } from '~/scripts/cosmos';
+      import { initCursor } from '~/scripts/cursor';
+      import { initReveal } from '~/scripts/reveal';
+      import { initTypography } from '~/scripts/typography';
+      initTypography();
+      initScroll();
+      initCosmos();
+      // a world page starts its own sky (the script in pages/[lang]/{world}.astro), so other pages do not load it
+      initCursor();
+      initReveal();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  /* ── Cosmos ─────────────────────────────────────────────── */
+  .cosmos {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 120% 70% at 50% 110%, rgb(26 34 70 / 0.55), transparent 60%),
+      radial-gradient(ellipse 90% 60% at 50% -10%, rgb(16 20 44 / 0.7), transparent 60%),
+      var(--void-0);
+  }
+  .theme-ossmark .cosmos {
+    background:
+      radial-gradient(ellipse 120% 60% at 50% 115%, rgb(120 70 30 / 0.35), transparent 60%),
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgb(60 50 40 / 0.5), transparent 60%),
+      var(--void-0);
+  }
+  .theme-ylmara .cosmos {
+    background:
+      radial-gradient(ellipse 120% 55% at 50% 118%, rgb(30 90 80 / 0.32), transparent 60%),
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgb(28 48 36 / 0.55), transparent 60%),
+      var(--void-0);
+  }
+  .theme-revenne .cosmos {
+    background:
+      radial-gradient(ellipse 120% 55% at 50% 118%, rgb(236 214 196 / 0.22), transparent 62%),
+      radial-gradient(ellipse 90% 40% at 50% 108%, rgb(232 186 182 / 0.12), transparent 60%),
+      radial-gradient(ellipse 100% 60% at 50% -10%, rgb(30 44 120 / 0.45), transparent 62%),
+      var(--void-0);
+  }
+  .theme-altessa .cosmos {
+    background:
+      radial-gradient(ellipse 130% 50% at 50% 118%, rgb(240 226 200 / 0.2), transparent 62%),
+      radial-gradient(ellipse 120% 70% at 50% 112%, rgb(90 150 200 / 0.22), transparent 64%),
+      radial-gradient(ellipse 100% 55% at 50% -12%, rgb(20 52 110 / 0.55), transparent 62%),
+      var(--void-0);
+  }
+  .theme-twain .cosmos {
+    background:
+      radial-gradient(ellipse 110% 45% at 50% -8%, rgb(120 110 150 / 0.32), transparent 60%),
+      radial-gradient(ellipse 70% 30% at 50% 0%, rgb(230 180 120 / 0.08), transparent 60%),
+      radial-gradient(ellipse 120% 60% at 50% 115%, rgb(40 52 84 / 0.45), transparent 60%),
+      var(--void-0);
+  }
+  .cosmos__nebula {
+    position: absolute;
+    inset: -20% -10%;
+    will-change: transform;
+    background:
+      radial-gradient(ellipse 34% 26% at 18% 28%, rgb(92 70 160 / 0.16), transparent 70%),
+      radial-gradient(ellipse 30% 22% at 82% 18%, rgb(40 110 150 / 0.13), transparent 70%),
+      radial-gradient(ellipse 40% 24% at 70% 62%, rgb(150 80 110 / 0.1), transparent 70%),
+      radial-gradient(ellipse 36% 28% at 24% 80%, rgb(40 120 110 / 0.1), transparent 70%),
+      radial-gradient(ellipse 50% 18% at 50% 46%, rgb(215 178 108 / 0.05), transparent 70%);
+    filter: blur(20px);
+    animation: nebula 60s ease-in-out infinite alternate;
+  }
+  .reduced .cosmos__nebula {
+    animation: none;
+  }
+  @keyframes nebula {
+    to {
+      opacity: 0.7;
+      filter: blur(28px) hue-rotate(-12deg);
+    }
+  }
+  .cosmos__stars {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ── Cursor ─────────────────────────────────────────────── */
+  .cur {
+    --cur-c: var(--gold);
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-2);
+  }
+  .cur.is-on {
+    opacity: 1;
+  }
+  .cur__star,
+  .cur__ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    will-change: transform;
+  }
+  .cur__star svg,
+  .cur__ring svg {
+    position: absolute;
+    max-width: none;
+    overflow: visible;
+  }
+  .cur__drag {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate3d(var(--cx, -100px), var(--cy, -100px), 0);
+    pointer-events: none;
+  }
+  .cur__drag svg {
+    position: absolute;
+    left: -32px;
+    top: -8px;
+    width: 64px;
+    height: 16px;
+    opacity: 0;
+    transform: scaleX(0.6);
+    transition:
+      opacity var(--dur-2),
+      transform var(--dur-3) var(--ease-out);
+  }
+  .cur__drag path {
+    fill: none;
+    stroke: var(--gold-hi);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cur.is-drag .cur__drag svg {
+    opacity: 1;
+    transform: none;
+  }
+  .cur__star svg {
+    width: 20px;
+    height: 20px;
+    left: -10px;
+    top: -10px;
+    color: var(--gold-hi);
+    filter: drop-shadow(0 0 3px rgb(246 223 168 / 0.9)) drop-shadow(0 0 8px rgb(215 178 108 / 0.5));
+    transition:
+      transform var(--dur-3) var(--ease-snap),
+      color var(--dur-2);
+  }
+  .cur__ring svg {
+    width: 46px;
+    height: 46px;
+    left: -23px;
+    top: -23px;
+    color: var(--cur-c);
+    opacity: 0.75;
+    animation: cur-spin 14s linear infinite;
+    transition:
+      transform var(--dur-3) var(--ease-out),
+      opacity var(--dur-2),
+      color var(--dur-2);
+  }
+  @keyframes cur-spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+  .cur.is-hover .cur__ring svg {
+    transform: scale(1.45) rotate(45deg);
+    opacity: 1;
+  }
+  .cur.is-hover .cur__star svg {
+    transform: scale(0.65) rotate(45deg);
+    color: var(--cur-c);
+  }
+  .cur.is-down .cur__ring svg {
+    transform: scale(0.85);
+  }
+  .cur.is-hover.is-down .cur__ring svg {
+    transform: scale(1.25) rotate(45deg);
+  }
+  .cur__glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 90px;
+    height: 90px;
+    margin: -45px 0 0 -45px;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in oklab, var(--cur-c) 35%, transparent), transparent 65%);
+    opacity: 0;
+    transition: opacity var(--dur-3);
+    will-change: transform;
+  }
+  .cur.is-hover .cur__glow {
+    opacity: 0.55;
+  }
+  .cur__sparks i {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    margin: -1.5px;
+    background: var(--gold-hi);
+    transform: rotate(45deg);
+    opacity: 0;
+    box-shadow: 0 0 6px var(--gold);
+  }
+  .cur__sparks i.go {
+    animation: spark 0.8s var(--ease-out) forwards;
+  }
+  @keyframes spark {
+    0% {
+      opacity: 0.9;
+      transform: translate(0, 0) rotate(45deg) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--dx), var(--dy)) rotate(45deg) scale(0.2);
+    }
+  }
+</style>

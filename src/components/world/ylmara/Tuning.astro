@@ -1,0 +1,1100 @@
+---
+/**
+ * "Tuning the Resonance", the Ylmara mini-game. A night clearing on a canvas with the resonator's wave
+ * and the forest's own hum running across it; three levers on the right.
+ * Logic in scripts/world/ylmara-tuning.ts.
+ * Optional author art in src/assets/ylmara/tuning/: glade (background), tree (wounded tree), beast.
+ */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import type { TuningContent } from '~/i18n/ylmara/tuning.en';
+
+interface Props {
+  t: TuningContent;
+}
+const { t } = Astro.props;
+
+const files = import.meta.glob<ImageMetadata>('../../../assets/ylmara/tuning/*.{png,webp}', { eager: true, import: 'default' });
+const find = (name: string) => Object.entries(files).find(([k]) => /\/([^/]+)\.(png|webp)$/.exec(k)?.[1] === name)?.[1];
+const widths = { glade: 1536, tree: 900, beast: 1100 } as const;
+const art: Partial<Record<keyof typeof widths, string>> = {};
+for (const name of Object.keys(widths) as (keyof typeof widths)[]) {
+  const f = find(name);
+  if (f) art[name] = (await getImage({ src: f, width: Math.min(widths[name], f.width), format: 'webp' })).src;
+}
+
+const levers = [
+  { key: 'frequency', ...t.frequency, min: 0, max: 100, value: 50, bipolar: false },
+  { key: 'strength', ...t.strength, min: -100, max: 100, value: 20, bipolar: true },
+  { key: 'overtone', ...t.overtone, min: 0, max: 100, value: 50, bipolar: false },
+];
+
+/* small line pictures for the cards and the journal */
+const GLYPH: Record<string, string> = {
+  growth: 'M16 28 V13 M16 19 C11 19 7.5 15.5 7.5 10.5 C12.5 10.5 16 14 16 19 M16 15 C21 15 24.5 11.5 24.5 6.5 C19.5 6.5 16 10 16 15 M10 28 H22',
+  healing: 'M16 4.5 C21 10.5 21 21.5 16 27.5 C11 21.5 11 10.5 16 4.5 Z M16 8 V24 M13.6 12 L18.4 13 M13.2 16 L18.8 17 M13.6 20 L18.4 21',
+  call: 'M3.5 16 C6.5 11.5 11 11.5 14 16 C11 19 6.5 19 3.5 16 Z M18 16 C21 11.5 25.5 11.5 28.5 16 C25.5 19 21 19 18 16 Z M8.8 16 a0.9 0.9 0 1 0 0.01 0 M23.2 16 a0.9 0.9 0 1 0 0.01 0',
+  silence: 'M3 16 C4.6 9 6.6 9 8.2 16 C9.4 21 10.8 21 12 16 C12.6 13.6 13.2 13.6 13.8 16 L29 16',
+};
+const COLOUR: Record<string, string> = { growth: '143 207 124', healing: '240 178 92', call: '224 112 184', silence: '190 206 200' };
+const RING = 2 * Math.PI * 25;
+---
+
+<section class="tn wrap" data-tuning data-text={JSON.stringify(t)} data-art={JSON.stringify(art)}>
+  <header class="tn__head">
+    <h2 class="display d2" data-reveal>{t.title}</h2>
+    <p class="tn__lead" data-reveal data-reveal-delay="0.08">{t.lead}</p>
+  </header>
+
+  <div class="tn__bench" data-reveal>
+    <div class="tn__main">
+      <div class="tn__stage">
+        <div class="tn-tabs" role="tablist" aria-label={t.pick}>
+          {
+            t.results.map((r, i) => {
+              const secret = i === t.results.length - 1;
+              return (
+                <button
+                  type="button"
+                  role="tab"
+                  class="tn-tab"
+                  data-target={r.id}
+                  aria-selected={i === 0 ? 'true' : 'false'}
+                  hidden={secret}
+                  style={`--c:${COLOUR[r.id]}`}
+                >
+                  <span class="tn-tab__glyph" aria-hidden="true">
+                    <svg viewBox="0 0 32 32">
+                      <path d={GLYPH[r.id]} />
+                    </svg>
+                  </span>
+                  <span class="tn-tab__name">{r.title}</span>
+                </button>
+              );
+            })
+          }
+        </div>
+        <div class="tn__scene" data-scene>
+          <canvas data-canvas role="img" aria-label={t.scene}></canvas>
+          <p class="tn__caption" data-caption></p>
+        </div>
+
+        <article class="tn-card" data-card data-glyphs={JSON.stringify(GLYPH)} aria-labelledby="tn-card-title">
+          <div class="tn-card__head">
+            <span class="tn-card__glyph" aria-hidden="true">
+              <svg viewBox="0 0 32 32"><path data-card-glyph d=""></path></svg>
+            </span>
+            <h3 class="display tn-card__title" id="tn-card-title" data-card-title></h3>
+          </div>
+          <div class="tn-card__row">
+            <b>{t.use}</b>
+            <p data-card-use></p>
+          </div>
+          <div class="tn-card__row tn-card__row--danger">
+            <b>{t.danger}</b>
+            <p data-card-danger></p>
+          </div>
+          <button type="button" class="tn__again" data-again>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8 A5 5 0 1 1 11.5 4.5 M13 2.5 V5.5 H10"></path></svg>
+            {t.again}
+          </button>
+        </article>
+      </div>
+
+      <div class="tn__side">
+        <p class="tn__how"><span class="tn__how-long">{t.how}</span><span class="tn__how-short">{t.howShort}</span></p>
+        {
+          levers.map((l) => (
+            <div class:list={['tn-lever', l.bipolar && 'tn-lever--bipolar']} data-lever={l.key} data-state="far">
+              <div class="tn-lever__head">
+                <label class="tn-lever__label" for={`tn-${l.key}`}>
+                  {l.label}
+                </label>
+                <span class="tn-lever__mark" data-mark aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                  <b data-mark-word>{t.marks.far}</b>
+                </span>
+              </div>
+              <div class="tn-lever__track">
+                <span class="tn-lever__ticks" aria-hidden="true" />
+                <span class="tn-lever__zone" aria-hidden="true" />
+                <span class="tn-lever__fill" aria-hidden="true" />
+                <input type="range" id={`tn-${l.key}`} min={l.min} max={l.max} step="1" value={l.value} {...{ [`data-${l.key}`]: '' }} />
+              </div>
+              <div class="tn-lever__steps" aria-hidden="true">
+                {l.steps.map((s) => (
+                  <span>{s}</span>
+                ))}
+              </div>
+            </div>
+          ))
+        }
+
+        <div class="tn__fire">
+          <div class="tn-ring" data-ring aria-hidden="true">
+            <svg viewBox="-30 -30 60 60">
+              <circle class="tn-ring__track" r="25"></circle>
+              <circle class="tn-ring__arc" r="25" data-ring-arc style={`stroke-dasharray:${RING.toFixed(2)};stroke-dashoffset:${RING.toFixed(2)}`}></circle>
+            </svg>
+            <span class="tn-ring__val">
+              <b data-ring-val>0</b>
+              <small>%</small>
+            </span>
+            <span class="tn-ring__label">{t.match}</span>
+          </div>
+          <button type="button" class="tn-sound" data-sound>
+            <svg class="tn-sound__mark" viewBox="-24 -24 48 48" aria-hidden="true">
+              <circle r="3.2"></circle>
+              <path class="tn-sound__arc tn-sound__arc--1" d="M-8 -7 A10.6 10.6 0 0 0 -8 7 M8 -7 A10.6 10.6 0 0 1 8 7"></path>
+              <path class="tn-sound__arc tn-sound__arc--2" d="M-13 -12 A17.7 17.7 0 0 0 -13 12 M13 -12 A17.7 17.7 0 0 1 13 12"></path>
+              <path class="tn-sound__arc tn-sound__arc--3" d="M-18 -16.5 A24.4 24.4 0 0 0 -18 16.5 M18 -16.5 A24.4 24.4 0 0 1 18 16.5"></path>
+            </svg>
+            <span>{t.sound}</span>
+          </button>
+          <p class="tn__msg" data-msg aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<style>
+  .tn {
+    --tn-tint: 111 214 196;
+    padding-block: var(--section-y);
+  }
+  /* the heading and the lead share one row on the same columns as the grid below: title on the left, lead opposite */
+  .tn__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: clamp(1.25rem, 2vw, 1.75rem);
+    row-gap: 0.9rem;
+    align-items: end;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
+  }
+  .tn__head > :first-child {
+    grid-column: 1;
+    max-width: 7em;
+  }
+  @media (max-width: 900px) {
+    .tn__head {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tn__head > :first-child {
+      grid-column: auto;
+    }
+  }
+  .tn__lead {
+    color: var(--ink-2);
+    max-width: 36rem;
+    justify-self: end;
+    padding-bottom: 0.35rem;
+  }
+
+  /* the bench: a faceted plate, the gold edge a layer under the dark moss body */
+  .tn__bench {
+    --k: 18px;
+    position: relative;
+    isolation: isolate;
+    padding: clamp(0.9rem, 2.2vw, 1.75rem);
+  }
+  .tn__bench::before,
+  .tn__bench::after {
+    content: '';
+    position: absolute;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    pointer-events: none;
+  }
+  .tn__bench::before {
+    --kk: var(--k);
+    inset: 0;
+    z-index: -2;
+    background: linear-gradient(160deg, rgb(241 226 173 / 0.42), rgb(127 107 61 / 0.14) 45%, rgb(241 226 173 / 0.3));
+  }
+  .tn__bench::after {
+    --kk: calc(var(--k) - 0.4px);
+    inset: 1px;
+    z-index: -1;
+    background:
+      radial-gradient(70% 60% at 35% 40%, rgb(111 214 196 / 0.05), transparent 70%),
+      linear-gradient(170deg, #111a15, #060a08);
+  }
+
+  .tn__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: start;
+    gap: clamp(1.25rem, 2vw, 1.75rem);
+  }
+  .tn__stage {
+    position: relative;
+    min-width: 0;
+  }
+
+  /* the scene: a faceted window onto the clearing */
+  .tn__scene {
+    --k: 12px;
+    --kk: var(--k);
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 3 / 2;
+    padding: 1px;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(160deg, rgb(241 226 173 / 0.45), rgb(127 107 61 / 0.18) 50%, rgb(241 226 173 / 0.32));
+  }
+  .tn__scene canvas {
+    --kk: calc(var(--k) - 0.4px);
+    display: block;
+    width: 100%;
+    height: 100%;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: #050807;
+  }
+  .tn__caption {
+    position: absolute;
+    left: clamp(1rem, 3%, 2rem);
+    top: clamp(0.9rem, 3%, 1.6rem);
+    max-width: min(26rem, 56%);
+    font-family: var(--font-display);
+    font-size: clamp(1.1rem, 0.9rem + 0.7vw, 1.45rem);
+    line-height: 1.2;
+    color: #f4ecd2;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 0.95);
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 0.6s,
+      transform 0.7s var(--ease-out);
+    pointer-events: none;
+  }
+  .tn__caption.is-on {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* the result card: over the right side of the scene, below it on narrow screens */
+  .tn-card {
+    --k: 12px;
+    position: absolute;
+    right: clamp(0.8rem, 2.4%, 1.4rem);
+    bottom: clamp(0.8rem, 2.4%, 1.4rem);
+    z-index: 2;
+    isolation: isolate;
+    display: grid;
+    gap: 0.8rem;
+    width: min(23rem, 40%);
+    max-height: calc(100% - 1.6rem);
+    overflow: auto;
+    padding: 1.15rem 1.25rem 1.2rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: linear-gradient(160deg, rgb(241 226 173 / 0.5), rgb(127 107 61 / 0.2) 50%, rgb(241 226 173 / 0.35));
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(14px);
+    transition:
+      opacity 0.5s,
+      transform 0.7s var(--ease-out),
+      visibility 0s 0.5s;
+    scrollbar-width: thin;
+  }
+  .tn-card::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background:
+      radial-gradient(90% 60% at 20% 0%, rgb(var(--tn-tint) / 0.12), transparent 70%),
+      linear-gradient(170deg, rgb(15 23 19 / 0.97), rgb(6 10 8 / 0.97));
+  }
+  .tn-card.is-on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.5s,
+      transform 0.7s var(--ease-out),
+      visibility 0s;
+  }
+  .tn-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .tn-card__glyph {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    box-shadow:
+      inset 0 0 0 1px var(--gold-line),
+      0 0 18px rgb(var(--tn-tint) / 0.25);
+  }
+  .tn-card__glyph svg {
+    width: 26px;
+    height: 26px;
+  }
+  .tn-card__glyph path {
+    fill: none;
+    stroke: var(--gold-hi);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tn-card__title {
+    font-size: var(--fs-d4);
+    line-height: 1.05;
+  }
+  .tn-card__row {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .tn-card__row b {
+    font-weight: 500;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    color: var(--gold);
+  }
+  .tn-card__row--danger b {
+    color: #e9a08f;
+  }
+  .tn-card__row p {
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .tn__again {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-top: 0.1rem;
+    padding: 0.55rem 1.1rem;
+    border-radius: 3px;
+    color: var(--gold-hi);
+    font-size: 0.85rem;
+    background: rgb(5 8 7 / 0.6);
+    box-shadow: inset 0 0 0 1px rgb(241 226 173 / 0.5);
+    transition: box-shadow var(--dur-2);
+  }
+  .tn__again svg {
+    width: 14px;
+    height: 14px;
+  }
+  .tn__again path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tn__again:hover {
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+
+  .tn__side {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  /* levers: the Workbench track, but smooth, with a fine scale of ticks */
+  .tn-lever {
+    --a: 0;
+    --b: 50;
+    --z1: 40;
+    --z2: 60;
+    display: grid;
+    gap: 0.35rem;
+  }
+  .tn-lever__label {
+    font-size: 0.9rem;
+    color: var(--ink-2);
+  }
+  .tn-lever__track {
+    position: relative;
+    height: 32px;
+    margin-inline: 13px;
+  }
+  .tn-lever__track::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 3px;
+    background: #050807;
+    box-shadow: inset 0 0 0 1px var(--gold-faint);
+  }
+  .tn-lever__ticks {
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: 50%;
+    height: 14px;
+    margin-top: -7px;
+    background:
+      linear-gradient(var(--gold-line), var(--gold-line)) 0 50% / 2px 100% no-repeat,
+      linear-gradient(var(--gold-line), var(--gold-line)) 100% 50% / 2px 100% no-repeat,
+      repeating-linear-gradient(90deg, rgb(211 187 122 / 0.16) 0 1px, transparent 1px 10%) 0 50% / 100% 8px no-repeat;
+    pointer-events: none;
+  }
+  .tn-lever--bipolar .tn-lever__ticks {
+    background:
+      linear-gradient(var(--gold-line), var(--gold-line)) 0 50% / 2px 100% no-repeat,
+      linear-gradient(var(--gold), var(--gold)) 50% 50% / 2px 100% no-repeat,
+      linear-gradient(var(--gold-line), var(--gold-line)) 100% 50% / 2px 100% no-repeat,
+      repeating-linear-gradient(90deg, rgb(211 187 122 / 0.16) 0 1px, transparent 1px 10%) 0 50% / 100% 8px no-repeat;
+  }
+  .tn-lever__fill {
+    position: absolute;
+    top: 50%;
+    height: 6px;
+    margin-top: -3px;
+    left: calc(var(--a) * 1%);
+    width: calc((var(--b) - var(--a)) * 1%);
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi));
+    box-shadow: 0 0 12px rgb(var(--tn-tint) / 0.45);
+    transition: box-shadow 0.5s;
+    pointer-events: none;
+  }
+  .tn-lever--bipolar.is-against .tn-lever__fill {
+    background: linear-gradient(270deg, var(--gold-lo), rgb(196 214 208));
+  }
+  .tn-lever input {
+    position: absolute;
+    inset: 0 -13px;
+    width: calc(100% + 26px);
+    height: 100%;
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    z-index: 2;
+    cursor: pointer;
+  }
+  .tn-lever input:disabled {
+    cursor: default;
+  }
+  .tn-lever input::-webkit-slider-runnable-track {
+    height: 32px;
+    background: transparent;
+  }
+  .tn-lever input::-moz-range-track {
+    height: 32px;
+    background: transparent;
+  }
+  .tn-lever input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 26px;
+    height: 26px;
+    margin-top: 3px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fbf1cf, #d3bb7a 45%, #5f5030);
+    box-shadow:
+      0 0 0 3px #050807,
+      0 0 0 4px var(--gold),
+      0 0 14px rgb(var(--tn-tint) / 0.55);
+    transition: transform 0.25s var(--ease-snap);
+  }
+  .tn-lever input::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fbf1cf, #d3bb7a 45%, #5f5030);
+    box-shadow:
+      0 0 0 3px #050807,
+      0 0 0 4px var(--gold),
+      0 0 14px rgb(var(--tn-tint) / 0.55);
+  }
+  .tn-lever input:active::-webkit-slider-thumb {
+    transform: scale(1.12);
+  }
+  .tn-lever input:focus-visible {
+    outline: none;
+  }
+  .tn-lever input:focus-visible::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 3px #050807,
+      0 0 0 5px var(--gold-hi),
+      0 0 18px rgb(var(--tn-tint) / 0.8);
+  }
+  .tn-lever input:focus-visible::-moz-range-thumb {
+    box-shadow:
+      0 0 0 3px #050807,
+      0 0 0 5px var(--gold-hi),
+      0 0 18px rgb(var(--tn-tint) / 0.8);
+  }
+  .tn-lever__steps {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--ink-3);
+  }
+
+  /* the match: a ring that fills in the colour of the target */
+  .tn-ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+  }
+  .tn-ring svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+    overflow: visible;
+  }
+  .tn-ring__track {
+    fill: none;
+    stroke: var(--gold-faint);
+    stroke-width: 3;
+  }
+  .tn-ring__arc {
+    fill: none;
+    stroke: rgb(var(--tn-tint));
+    stroke-width: 3;
+    stroke-linecap: round;
+    transition:
+      stroke-dashoffset 0.3s var(--ease-out),
+      stroke 0.4s;
+  }
+  .tn-ring.is-ready .tn-ring__arc {
+    filter: drop-shadow(0 0 5px rgb(var(--tn-tint)));
+  }
+  .tn-ring__val {
+    display: flex;
+    align-items: baseline;
+    gap: 1px;
+    margin-top: -0.55rem;
+    color: var(--ink-1);
+  }
+  .tn-ring__val b {
+    font-weight: 500;
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .tn-ring__val small {
+    font-size: 0.7rem;
+    color: var(--ink-3);
+  }
+  .tn-ring__label {
+    position: absolute;
+    bottom: 17px;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
+  }
+
+  /* the sound button: a pale-gold plate with a pulse mark */
+  .tn__fire {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin-top: 0.2rem;
+  }
+  .tn__fire .tn__msg {
+    grid-column: 1 / -1;
+  }
+  .tn-sound {
+    --k: 10px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    height: 60px;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background:
+      radial-gradient(80% 120% at 30% 0%, rgb(255 250 225 / 0.5), transparent 60%),
+      linear-gradient(170deg, #efdca4, #a48a4f 55%, #d3bb7a);
+    color: #17140a;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.25);
+    transition:
+      filter var(--dur-2),
+      transform 0.15s,
+      opacity var(--dur-2);
+  }
+  .tn-sound:hover {
+    filter: brightness(1.08) drop-shadow(0 0 14px rgb(var(--tn-tint) / 0.5));
+  }
+  .tn-sound:active {
+    transform: translateY(2px);
+  }
+  /* until the lines meet, the button waits dim; then it lights up in the target's colour */
+  .tn-sound:not(.is-ready) {
+    filter: saturate(0.35) brightness(0.62);
+  }
+  .tn-sound:not(.is-ready):hover {
+    filter: saturate(0.45) brightness(0.72);
+  }
+  .tn-sound.is-ready {
+    animation: tn-ready 1.8s ease-in-out infinite;
+  }
+  @keyframes tn-ready {
+    50% {
+      filter: brightness(1.12) drop-shadow(0 0 16px rgb(var(--tn-tint) / 0.75));
+    }
+  }
+  .tn-sound:disabled {
+    opacity: 0.55;
+    filter: saturate(0.6);
+    cursor: default;
+    animation: none;
+  }
+  .tn-sound__mark {
+    width: 38px;
+    height: 38px;
+    overflow: visible;
+  }
+  .tn-sound__mark circle {
+    fill: #2a2412;
+  }
+  .tn-sound__mark path {
+    fill: none;
+    stroke: #2a2412;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    transform-origin: 0 0;
+  }
+  .tn-sound__arc--2 {
+    opacity: 0.75;
+  }
+  .tn-sound__arc--3 {
+    opacity: 0.45;
+  }
+  .tn-sound.is-pulse .tn-sound__arc {
+    animation: tn-arc 0.8s var(--ease-out);
+  }
+  .tn-sound.is-pulse .tn-sound__arc--2 {
+    animation-delay: 0.08s;
+  }
+  .tn-sound.is-pulse .tn-sound__arc--3 {
+    animation-delay: 0.16s;
+  }
+  @keyframes tn-arc {
+    40% {
+      transform: scale(1.25);
+      opacity: 1;
+    }
+  }
+  .tn__msg {
+    min-height: 3em;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+    transition: color 0.4s;
+  }
+  .tn__msg[data-kind='warm'],
+  .tn__msg[data-kind='ready'],
+  .tn__msg[data-kind='still'] {
+    color: rgb(var(--tn-tint));
+  }
+
+  /* while the forest is silent, the instruments go dark as well */
+  .tn.is-silent .tn-ring__arc {
+    stroke: var(--gold-faint);
+  }
+
+  /* the one line of instructions */
+  .tn__how {
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--ink-1);
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--gold-faint);
+  }
+
+  /* targets: faceted tabs above the scene */
+  /* three targets, a fourth only once Silence is found */
+  .tn-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    margin-bottom: 0.7rem;
+  }
+  .tn-tab {
+    --k: 9px;
+    --c: 211 187 122;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 48px;
+    padding: 0.45rem 0.8rem;
+    color: var(--ink-2);
+    font-size: 0.92rem;
+    clip-path: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% var(--k), 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, var(--k) 100%, 0 calc(100% - var(--k)), 0 var(--k));
+    background: var(--gold-faint);
+    transition: color var(--dur-2);
+  }
+  .tn-tab::before {
+    --kk: calc(var(--k) - 0.4px);
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    background: linear-gradient(170deg, #111a15, #070b09);
+    transition: background-color var(--dur-2);
+  }
+  .tn-tab:not(:disabled):hover {
+    color: var(--ink-1);
+  }
+  .tn-tab[aria-selected='true'] {
+    color: var(--ink-1);
+    background: linear-gradient(160deg, rgb(241 226 173 / 0.7), rgb(127 107 61 / 0.3) 50%, rgb(241 226 173 / 0.5));
+  }
+  .tn-tab[aria-selected='true']::before {
+    background:
+      radial-gradient(90% 120% at 50% 100%, rgb(var(--c) / 0.22), transparent 70%),
+      linear-gradient(170deg, #142019, #080d0a);
+  }
+  .tn-tab__glyph svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+  .tn-tab__glyph path {
+    fill: none;
+    stroke: rgb(var(--c));
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tn-tab[aria-selected='true'] .tn-tab__glyph path {
+    filter: drop-shadow(0 0 4px rgb(var(--c) / 0.8));
+  }
+  .tn-tab[hidden] {
+    display: none;
+  }
+
+  /* each lever says how close it is: a label, three marks and a word */
+  .tn-lever__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .tn-lever__mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.76rem;
+    color: var(--ink-3);
+  }
+  .tn-lever__mark i {
+    width: 6px;
+    height: 6px;
+    transform: rotate(45deg);
+    box-shadow: inset 0 0 0 1px var(--gold-line);
+    transition:
+      background-color 0.3s,
+      box-shadow 0.3s;
+  }
+  .tn-lever__mark b {
+    min-width: 2.6em;
+    margin-left: 3px;
+    font-weight: 400;
+    text-align: right;
+  }
+  .tn-lever[data-state='far'] .tn-lever__mark i:nth-child(1),
+  .tn-lever[data-state='close'] .tn-lever__mark i:nth-child(-n + 2),
+  .tn-lever[data-state='there'] .tn-lever__mark i {
+    background: rgb(var(--tn-tint));
+    box-shadow: 0 0 6px rgb(var(--tn-tint) / 0.7);
+  }
+  .tn-lever[data-state='there'] .tn-lever__mark b {
+    color: rgb(var(--tn-tint));
+  }
+  .tn-lever[data-state='far'] .tn-lever__mark i:nth-child(1) {
+    background: rgb(var(--tn-tint) / 0.45);
+    box-shadow: none;
+  }
+  /* the right zone on the track, brighter as the knob comes near */
+  .tn-lever__zone {
+    position: absolute;
+    top: 50%;
+    height: 16px;
+    margin-top: -8px;
+    left: calc(var(--z1) * 1%);
+    width: calc((var(--z2) - var(--z1)) * 1%);
+    border-radius: 3px;
+    background: rgb(var(--tn-tint) / 0.16);
+    box-shadow: inset 0 0 0 1px rgb(var(--tn-tint) / 0.35);
+    opacity: 0.45;
+    transition:
+      left 0.5s var(--ease-out),
+      width 0.5s var(--ease-out),
+      opacity 0.3s,
+      background-color 0.3s,
+      box-shadow 0.3s;
+    pointer-events: none;
+  }
+  .tn-lever[data-state='close'] .tn-lever__zone {
+    opacity: 0.8;
+  }
+  .tn-lever[data-state='there'] .tn-lever__zone {
+    opacity: 1;
+    background: rgb(var(--tn-tint) / 0.3);
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--tn-tint) / 0.8),
+      0 0 14px rgb(var(--tn-tint) / 0.55);
+  }
+
+  @media (max-width: 1100px) {
+    .tn__main {
+      grid-template-columns: 1fr;
+    }
+    .tn__side {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 2rem;
+    }
+    .tn__how {
+      grid-column: 1 / -1;
+    }
+    .tn__fire {
+      grid-column: 1 / -1;
+      grid-template-columns: 76px minmax(0, 16rem) 1fr;
+      gap: 1.25rem;
+    }
+    .tn__fire .tn__msg {
+      grid-column: auto;
+    }
+  }
+  .tn__how-short {
+    display: none;
+  }
+  /* narrow screens: tabs, scene, then the controls; the result card takes the controls' place, so nothing jumps */
+  @media (max-width: 900px) {
+    .tn__main {
+      grid-template-areas: 'tabs' 'scene' 'panel';
+      row-gap: 0;
+    }
+    .tn__stage {
+      display: contents;
+    }
+    .tn-tabs {
+      grid-area: tabs;
+    }
+    .tn__scene {
+      grid-area: scene;
+    }
+    .tn__side,
+    .tn-card {
+      grid-area: panel;
+      margin-top: 1rem;
+    }
+    .tn-card {
+      position: relative;
+      right: auto;
+      bottom: auto;
+      align-self: start;
+      width: auto;
+      max-height: none;
+      display: none;
+    }
+    .tn-card.is-on {
+      display: grid;
+    }
+    @starting-style {
+      .tn-card.is-on {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+    }
+    .tn__main:has(.tn-card.is-on) .tn__side {
+      visibility: hidden;
+    }
+
+    /* levers for a thumb: a tall track, and a knob whose hit area is far larger than the gold disc it shows */
+    .tn-lever__track {
+      height: 44px;
+      margin-inline: 22px;
+    }
+    .tn-lever input {
+      --ring: var(--gold);
+      inset: 0 -22px;
+      width: calc(100% + 44px);
+      touch-action: pan-y;
+    }
+    .tn-lever input:focus-visible {
+      --ring: var(--gold-hi);
+    }
+    .tn-lever input::-webkit-slider-runnable-track {
+      height: 44px;
+    }
+    .tn-lever input::-moz-range-track {
+      height: 44px;
+    }
+    .tn-lever input::-webkit-slider-thumb {
+      width: 44px;
+      height: 44px;
+      margin-top: 0;
+      box-shadow: none;
+      background:
+        radial-gradient(circle at 42% 38%, rgb(255 250 228 / 0.9) 0, rgb(255 250 228 / 0) 6px),
+        radial-gradient(circle closest-side, #e9d79d 0, #d3bb7a 6px, #5f5030 12.5px, #050807 13px, #050807 15.5px, var(--ring) 16px, var(--ring) 17px, rgb(var(--tn-tint) / 0.5) 17.5px, rgb(var(--tn-tint) / 0) 22px);
+    }
+    .tn-lever input::-moz-range-thumb {
+      width: 44px;
+      height: 44px;
+      box-shadow: none;
+      background:
+        radial-gradient(circle at 42% 38%, rgb(255 250 228 / 0.9) 0, rgb(255 250 228 / 0) 6px),
+        radial-gradient(circle closest-side, #e9d79d 0, #d3bb7a 6px, #5f5030 12.5px, #050807 13px, #050807 15.5px, var(--ring) 16px, var(--ring) 17px, rgb(var(--tn-tint) / 0.5) 17.5px, rgb(var(--tn-tint) / 0) 22px);
+    }
+    .tn-lever input:focus-visible::-webkit-slider-thumb {
+      box-shadow: none;
+    }
+    .tn-lever input:focus-visible::-moz-range-thumb {
+      box-shadow: none;
+    }
+  }
+
+  /* phones: the whole game, from the tabs to the button, on about one screen */
+  @media (max-width: 640px) {
+    .tn__head {
+      margin-bottom: 1.5rem;
+    }
+    .tn__bench {
+      --k: 14px;
+      padding: 0.7rem;
+    }
+    .tn-tabs {
+      gap: 0.3rem;
+      margin-bottom: 0.55rem;
+    }
+    .tn-tab {
+      --k: 7px;
+      gap: 0.35rem;
+      min-height: 40px;
+      padding: 0.3rem 0.35rem;
+      font-size: 0.8rem;
+    }
+    .tn-tab__glyph svg {
+      width: 18px;
+      height: 18px;
+    }
+    /* once Silence is found there are four: glyph over name */
+    .tn-tabs:not(:has(.tn-tab[hidden])) .tn-tab {
+      flex-direction: column;
+      gap: 0.1rem;
+      min-height: 46px;
+      padding: 0.3rem 0.15rem;
+      font-size: 0.72rem;
+    }
+    .tn-tabs:not(:has(.tn-tab[hidden])) .tn-tab__glyph svg {
+      width: 16px;
+      height: 16px;
+    }
+    .tn__scene {
+      aspect-ratio: 16 / 11;
+    }
+    .tn__caption {
+      max-width: 80%;
+      font-size: 1.05rem;
+    }
+    .tn__side,
+    .tn-card {
+      margin-top: 0.8rem;
+    }
+    .tn__side {
+      grid-template-columns: 1fr;
+      gap: 0.55rem;
+    }
+    .tn__how {
+      padding-bottom: 0.6rem;
+      font-size: 0.88rem;
+    }
+    .tn__how-long {
+      display: none;
+    }
+    .tn__how-short {
+      display: inline;
+    }
+    .tn-lever {
+      gap: 0;
+    }
+    .tn-lever__label {
+      font-size: 0.86rem;
+    }
+    .tn-lever__steps {
+      margin-top: -0.3rem;
+      font-size: 0.72rem;
+    }
+    .tn__fire {
+      grid-template-columns: 60px minmax(0, 1fr);
+      gap: 0.45rem 0.85rem;
+      margin-top: 0.25rem;
+    }
+    .tn__fire .tn__msg {
+      grid-column: 1 / -1;
+    }
+    .tn-ring {
+      width: 60px;
+      height: 60px;
+    }
+    .tn-ring__val {
+      margin-top: -0.45rem;
+    }
+    .tn-ring__val b {
+      font-size: 1rem;
+    }
+    .tn-ring__label {
+      bottom: 11px;
+      font-size: 0.56rem;
+    }
+    .tn-sound {
+      height: 52px;
+    }
+    .tn-sound__mark {
+      width: 32px;
+      height: 32px;
+    }
+    .tn__msg {
+      min-height: 2.9em;
+      font-size: 0.86rem;
+    }
+    .tn-card {
+      padding: 1rem 1.05rem 1.05rem;
+      gap: 0.65rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tn-sound.is-pulse .tn-sound__arc,
+    .tn-sound.is-ready {
+      animation: none;
+    }
+    .tn-sound.is-ready {
+      filter: drop-shadow(0 0 12px rgb(var(--tn-tint) / 0.6));
+    }
+  }
+</style>
+
+<script>
+  import { initTuning } from '~/scripts/world/ylmara-tuning';
+  document.querySelectorAll<HTMLElement>('[data-tuning]').forEach(initTuning);
+</script>
