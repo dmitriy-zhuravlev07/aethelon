@@ -4,6 +4,7 @@ node_modules/
 # build output and Astro caches
 dist/
 .astro/
+.wrangler/
 
 # environment variables
 .env

@@ -284,7 +284,7 @@ const shards = Array.from({ length: 5 }, (_, k) => {
     // the language: from the address, else from the browser, else English
     const fromPath = location.pathname.split('/').filter(Boolean)[0];
     const fromBrowser = (navigator.language || '').slice(0, 2);
-    const lang = all[fromPath] ? fromPath : all[fromBrowser] ? fromBrowser : 'en';
+    const lang = Object.hasOwn(all, fromPath) ? fromPath : Object.hasOwn(all, fromBrowser) ? fromBrowser : 'en';
     const w = all[lang];
     if (lang !== 'en') {
       document.documentElement.lang = lang;
