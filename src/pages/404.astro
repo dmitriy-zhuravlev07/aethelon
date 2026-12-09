@@ -2,8 +2,7 @@
 /**
  * The 404: the page fell through a Scar. "4 ✦ 4" in gold, the middle digit is the emblem of five shards drifting apart
  * as at the Break; under it a line, the way home and the five worlds.
- * Static hosting serves this one file for every address, so it carries all three languages and picks one in the
- * browser: from the address (/uk/…, /ru/…), else from the browser's language, else English.
+ * Static hosting serves this file for missing addresses. It uses the language in the URL, with English as the default.
  */
 import Base from '~/layouts/Base.astro';
 import Logo from '~/components/Logo.astro';
@@ -281,10 +280,8 @@ const shards = Array.from({ length: 5 }, (_, k) => {
   const root = document.querySelector<HTMLElement>('[data-nf]');
   if (root) {
     const all = JSON.parse(root.dataset.text!) as Record<string, Words>;
-    // the language: from the address, else from the browser, else English
     const fromPath = location.pathname.split('/').filter(Boolean)[0];
-    const fromBrowser = (navigator.language || '').slice(0, 2);
-    const lang = Object.hasOwn(all, fromPath) ? fromPath : Object.hasOwn(all, fromBrowser) ? fromBrowser : 'en';
+    const lang = Object.hasOwn(all, fromPath) ? fromPath : 'en';
     const w = all[lang];
     if (lang !== 'en') {
       document.documentElement.lang = lang;

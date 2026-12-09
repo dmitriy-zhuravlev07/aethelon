@@ -1,9 +1,5 @@
 ---
-/**
- * The bare address: the reader is sent to the site in their browser's language (English, Ukrainian or Russian),
- * else to English. Without scripts the refresh in <noscript> leads to English.
- */
-import { locales, defaultLocale, t, url } from '~/i18n';
+import { defaultLocale, t, url } from '~/i18n';
 
 const home = url(defaultLocale);
 ---
@@ -16,17 +12,8 @@ const home = url(defaultLocale);
     <title>{t(defaultLocale).meta.homeTitle}</title>
     <meta name="robots" content="noindex" />
     <link rel="canonical" href={home} />
-    <script is:inline define:vars={{ locales, fallback: defaultLocale }}>
-      var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
-      var pick = fallback;
-      for (var i = 0; i < langs.length; i++) {
-        var code = String(langs[i]).slice(0, 2).toLowerCase();
-        if (locales.indexOf(code) >= 0) {
-          pick = code;
-          break;
-        }
-      }
-      location.replace('/' + pick + '/' + location.hash);
+    <script is:inline define:vars={{ home }}>
+      location.replace(home + location.hash);
     </script>
     <noscript><meta http-equiv="refresh" content={`0;url=${home}`} /></noscript>
   </head>
