@@ -4,6 +4,8 @@
 
 **An interactive site for a fictional fantasy book universe: five worlds, five book cycles, one broken Source.**
 
+[Open the live demo](https://aethelon.dzlabs.workers.dev/)
+
 [![Astro](https://img.shields.io/badge/Astro-7-BC52EE?logo=astro&logoColor=white)](https://astro.build)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![GSAP](https://img.shields.io/badge/GSAP-3-0AE448?logo=greensock&logoColor=black)](https://gsap.com)
