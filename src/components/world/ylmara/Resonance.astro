@@ -35,6 +35,15 @@ const glyphs: Record<string, string> = {
         <canvas></canvas>
         <span class="cell__hint">{plants.hint}</span>
       </div>
+      <div class="plant-dots">
+        {
+          plants.items.map((p, i) => (
+            <button type="button" class:list={['plant-dot', { 'is-on': i === 0 }]} data-plant-dot={p.id} aria-label={p.name} aria-current={i === 0 ? 'true' : 'false'}>
+              <i />
+            </button>
+          ))
+        }
+      </div>
       <div class="cell__text">
         <h3 class="cell__name display">{plants.title}</h3>
         <p class="cell__body">{plants.text}</p>
@@ -51,7 +60,14 @@ const glyphs: Record<string, string> = {
           }
         </div>
         <div class="plant-facts" aria-live="polite">
-          {plants.items.map((p, i) => <p class:list={['plant-fact', { 'is-on': i === 0 }]} data-plant-fact={p.id}>{p.text}</p>)}
+          {
+            plants.items.map((p, i) => (
+              <p class:list={['plant-fact', { 'is-on': i === 0 }]} data-plant-fact={p.id}>
+                <b class="plant-fact__name display">{p.name}</b>
+                {p.text}
+              </p>
+            ))
+          }
         </div>
       </div>
     </li>
@@ -279,6 +295,11 @@ const glyphs: Record<string, string> = {
       opacity 0.6s var(--ease-out) 0.15s,
       transform 0.7s var(--ease-out) 0.15s;
   }
+  /* the plant's name over its line and the bars under the picture belong to phones, where the picker is gone */
+  .plant-fact__name,
+  .plant-dots {
+    display: none;
+  }
 
   @media (max-width: 1000px) {
     .bento {
@@ -330,24 +351,54 @@ const glyphs: Record<string, string> = {
     .cell--big .cell__body {
       display: none;
     }
+    /* no picker: the plants take turns by themselves, a thin bar for each under the picture (a tap on one picks it) */
     .plants {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.3rem;
-      margin-top: 0.35rem;
+      display: none;
     }
-    .plant {
-      --k: 6px;
-      gap: 0.15rem;
-      padding: 0.4rem 0.1rem 0.35rem;
-      font-size: 0.68rem;
-      letter-spacing: 0;
+    .cell--big {
+      grid-template-rows: auto auto 1fr;
     }
-    .plant svg {
-      width: 20px;
-      height: 20px;
+    .plant-dots {
+      display: flex;
+      gap: 0.35rem;
+      margin: -0.7rem 0.9rem -0.55rem;
+    }
+    .plant-dot {
+      flex: 1;
+      height: 16px;
+      display: grid;
+      align-items: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .plant-dot i {
+      position: relative;
+      height: 2px;
+      border-radius: 2px;
+      overflow: hidden;
+      background: rgb(211 187 122 / 0.22);
+    }
+    .plant-dot i::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      transform-origin: left;
+      transform: scaleX(var(--p, 0));
+      background: linear-gradient(90deg, #6fd6c4, #c9f3ea);
+      box-shadow: 0 0 6px rgb(111 214 196 / 0.7);
+    }
+    .plant-dot.is-on i {
+      background: rgb(211 187 122 / 0.38);
     }
     .plant-facts {
-      margin-top: 0.2rem;
+      margin-top: 0;
+    }
+    /* the plant's name leads its line, so the card gains no extra row */
+    .plant-fact__name {
+      display: inline;
+      margin-right: 0.4em;
+      color: #c9f3ea;
+      font-size: 1.12em;
+      font-weight: 500;
     }
   }
 </style>

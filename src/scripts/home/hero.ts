@@ -124,7 +124,10 @@ export function initHero(root: HTMLElement) {
   const hint = root.querySelector<HTMLElement>('.hero__hint')!;
   const shardEls = [...root.querySelectorAll<HTMLAnchorElement>('.shard')];
 
-  const sphere = createSphere(glCanvas);
+  // touch screens (phones, tablets) get a lighter sphere: one octave of noise less and fewer pixels;
+  // the veins are soft light, the difference does not show at that size
+  const lite = !finePointer;
+  const sphere = createSphere(glCanvas, lite);
   const fx = fxCanvas.getContext('2d')!;
 
   const shards = shardEls.map((el, i) => ({
@@ -206,7 +209,7 @@ export function initHero(root: HTMLElement) {
   const layout = () => {
     W = stage.clientWidth;
     H = stage.clientHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    dpr = Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 1.75);
     mobile = W < 720;
 
     sc.r = mobile ? Math.min(W * 0.34, H * 0.2) : Math.min(W * 0.165, H * 0.24);
@@ -339,12 +342,31 @@ export function initHero(root: HTMLElement) {
 
   /* ── frame ──────────────────────────────────────────────── */
 
+  let lastP = -1;
+  let lastK = 0;
+  let idleGl = 0;
   const frame = (_t: number, deltaMs: number) => {
     if (!visible) return;
     const dt = Math.min(deltaMs, 50) / 1000;
     time += dt;
     p += (target - p) * (reduced ? 1 : Math.min(1, dt * 8));
     if (Math.abs(target - p) < 0.0004) p = target;
+
+    // at rest at the top (the whole sphere, nothing scrolled, the intro done, the pointer still) only the sphere
+    // itself turns: every other value would be written again unchanged, so the frame draws the sphere and stops.
+    // On touch screens its slow turn is drawn at about 30 frames a second.
+    // (the frame after the intro ends, and after any move, still runs in full, so the last values are written)
+    const still = p === 0 && lastP === 0 && lastK >= 1 && Math.abs(gmxT - gmx) < 1e-3 && Math.abs(gmyT - gmy) < 1e-3;
+    lastP = p;
+    lastK = intro.k;
+    if (still) {
+      idleGl += dt;
+      if (sphere.ok && (!lite || idleGl >= 1 / 32)) {
+        idleGl = 0;
+        sphere.render(reduced ? 3 : time, 0.15);
+      }
+      return;
+    }
 
     const T = range(p, 0, 0.15);
     const eT = easeInOutCubic(T);
@@ -466,11 +488,16 @@ export function initHero(root: HTMLElement) {
     drawFx(B, jx, jy);
   };
 
+  let fxDirty = true;
   const drawFx = (B: number, jx: number, jy: number) => {
+    const bp = range(p, 0.13, 0.6);
+    // outside the burst the canvas stays empty: cleared once, not on every frame
+    if ((bp <= 0 || bp >= 1) && !fxDirty) return;
     fx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fx.clearRect(0, 0, W, H);
-    const bp = range(p, 0.13, 0.6);
+    fxDirty = false;
     if (bp <= 0 || bp >= 1) return;
+    fxDirty = true;
     fx.globalCompositeOperation = 'lighter';
     const ease = 1 - Math.pow(1 - bp, 3);
     const fadeIn = clamp(bp / 0.04);

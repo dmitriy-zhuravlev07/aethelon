@@ -8,7 +8,8 @@ attribute vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
 `;
 
-const FRAG = `
+const FRAG = (octaves: number) => `
+#define OCT ${octaves}
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
@@ -31,7 +32,7 @@ float noise(vec3 x) {
 float fbm(vec3 p) {
   float v = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < OCT; i++) {
     v += a * noise(p);
     p = p * 2.03 + vec3(1.7, 9.2, 3.1);
     a *= 0.5;
@@ -109,7 +110,8 @@ export interface Sphere {
   ok: boolean;
 }
 
-export function createSphere(canvas: HTMLCanvasElement): Sphere {
+/** `lite` (phones and tablets): one octave of noise less in every vein field, a fifth less work per pixel */
+export function createSphere(canvas: HTMLCanvasElement, lite = false): Sphere {
   const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true });
   const api: Sphere = { canvas, ok: !!gl, resize() {}, render() {} };
   if (!gl) return api;
@@ -123,7 +125,7 @@ export function createSphere(canvas: HTMLCanvasElement): Sphere {
   };
   const prog = gl.createProgram()!;
   gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG(lite ? 4 : 5)));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
     console.warn(gl.getProgramInfoLog(prog));

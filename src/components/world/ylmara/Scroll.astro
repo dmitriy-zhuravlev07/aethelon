@@ -674,10 +674,36 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
       height: 36px;
     }
   }
+  /* phones and tablets: the shadow of the whole body was a live filter over a sheet thousands of pixels tall,
+     redrawn on every frame of the unrolling. Here the sheet casts a still shadow of its own (painted once, under
+     the same clip), the rollers cast theirs, and the sheet and the lower roller are layers that only move or get
+     clipped while the page scrolls. */
+  @media (max-width: 900px) {
+    .scr__body {
+      filter: none;
+    }
+    .sheet::before {
+      content: '';
+      position: absolute;
+      inset: 0 0.8%;
+      z-index: -1;
+      pointer-events: none;
+      box-shadow: 0 26px 34px rgb(0 0 0 / 0.55);
+      will-change: transform;
+    }
+    .parch {
+      will-change: transform;
+    }
+    .roll {
+      filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.5));
+      will-change: transform;
+    }
+  }
 </style>
 
 <script>
   import { ScrollTrigger, reduced } from '~/scripts/core';
+  import { eagerNear } from '~/scripts/mobile-slider';
 
   const NS = 'http://www.w3.org/2000/svg';
   const mk = (tag: string, attrs: Record<string, string | number>) => {
@@ -769,6 +795,8 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
     };
 
     grow();
+    // the pictures in the sheet are revealed by the clip, not by scrolling them into view: load them before the sheet arrives
+    eagerNear(root, 1200);
     // without motion the sheet stays fully open (--open: 100% in the styles), whatever its height becomes
     if (reduced) return;
     const state = { p: 0 };

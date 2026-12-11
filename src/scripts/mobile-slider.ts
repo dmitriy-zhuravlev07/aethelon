@@ -115,6 +115,10 @@ export function initMobileSlider(list: HTMLElement) {
       list.removeAttribute('aria-label');
     }
   };
+  // the cards beyond the first are off to the side, where a lazy picture waits until it is half swiped in and
+  // shows an empty frame meanwhile: once the carousel comes near the screen, all its pictures load
+  eagerNear(list);
+
   mq.addEventListener('change', apply);
   new ResizeObserver(() => {
     if (!mq.matches) return;
@@ -122,6 +126,19 @@ export function initMobileSlider(list: HTMLElement) {
     sync();
   }).observe(list);
   apply();
+}
+
+/** Turn the lazy pictures inside `root` eager once it comes within `margin` of the screen (vertically). */
+export function eagerNear(root: Element, margin = 900) {
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      root.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((im) => (im.loading = 'eager'));
+    },
+    { rootMargin: `${margin}px 0px` },
+  );
+  io.observe(root);
 }
 
 /** Every carousel on the page. */

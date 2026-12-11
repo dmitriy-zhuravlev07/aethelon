@@ -213,13 +213,14 @@ const cards = await Promise.all(
     const people = new Map((JSON.parse(root.dataset.people!) as ModalHero[]).map((p) => [p.slug, p]));
     // the world's own people are on the page; a tie to anyone else opens that hero's full card from /{lang}/heroes.json
     const modal = initHeroModal(root.querySelector<HTMLDialogElement>('[data-hm]')!, (slug) => people.get(slug) ?? fetchModalHero(slug));
-    root.querySelectorAll<HTMLButtonElement>('[data-person]').forEach((b) =>
+    root.querySelectorAll<HTMLButtonElement>('[data-person]').forEach((b) => {
       b.addEventListener('click', () => {
         modal.open(b.dataset.person!);
         // fetched while the reader looks at the card, so a tie opens without a wait
         if (people.get(b.dataset.person!)?.ties.length) loadHeroCards().catch(() => {});
-      }),
-    );
+      });
+      b.addEventListener('pointerdown', () => modal.warm(b.dataset.person!), { passive: true });
+    });
   });
   initMobileSliders();
 </script>

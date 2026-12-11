@@ -121,6 +121,7 @@ function song(ctx: C2, ox: number, oy: number, T: number, start: number, U: numb
    1. Plants — the reader picks one and sings to it
    ===================================================================== */
 type PlantId = 'lanterncap' | 'bindweed' | 'sleepmoss' | 'thornwall';
+const PLANTS: PlantId[] = ['lanterncap', 'bindweed', 'sleepmoss', 'thornwall'];
 type Scene = { ctx: C2; W: number; H: number; T: number; t: number; dt: number; eA: number; P: Par; U: number; gy: number; cx: number };
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; c: RGB };
 
@@ -128,6 +129,9 @@ function plants(box: HTMLElement) {
   const cellEl = box.closest<HTMLElement>('[data-plants]') ?? box.parentElement!;
   const tabs = [...cellEl.querySelectorAll<HTMLButtonElement>('[data-plant]')];
   const facts = [...cellEl.querySelectorAll<HTMLElement>('[data-plant-fact]')];
+  // phones have no picker: the plants take turns on their own, a bar under the picture for each, the current one filling
+  const dots = [...cellEl.querySelectorAll<HTMLButtonElement>('[data-plant-dot]')];
+  const auto = window.matchMedia('(max-width: 768px)');
   const LEN = 10;
   const STILL: Record<PlantId, number> = { lanterncap: 6.2, bindweed: 7, sleepmoss: 7.2, thornwall: 6.5 };
   let cur: PlantId = (tabs[0]?.dataset.plant as PlantId) ?? 'lanterncap';
@@ -218,12 +222,19 @@ function plants(box: HTMLElement) {
     want = id;
     tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.plant === id)));
     facts.forEach((f) => f.classList.toggle('is-on', f.dataset.plantFact === id));
+    dots.forEach((d) => {
+      const on = d.dataset.plantDot === id;
+      d.classList.toggle('is-on', on);
+      d.setAttribute('aria-current', String(on));
+      d.style.setProperty('--p', '0');
+    });
     if (reduced) {
       cur = id;
       api.repaint();
     }
   };
   tabs.forEach((b) => b.addEventListener('click', () => select(b.dataset.plant as PlantId)));
+  dots.forEach((d) => d.addEventListener('click', () => select(d.dataset.plantDot as PlantId)));
   // a tap (not the start of a swipe through the carousel on phones) sings again
   box.addEventListener('click', () => (replay = true));
   box.addEventListener('keydown', (e) => {
@@ -1245,7 +1256,14 @@ function plants(box: HTMLElement) {
       if (T > LEN) {
         T = 0;
         reset();
+        // on a phone the next plant comes up once this one's song is over (the picture has already faded out)
+        if (auto.matches && want === cur) {
+          const next = PLANTS[(PLANTS.indexOf(cur) + 1) % PLANTS.length];
+          select(next);
+          cur = next;
+        }
       }
+      if (auto.matches) dots.find((d) => d.dataset.plantDot === cur)?.style.setProperty('--p', want === cur ? (T / LEN).toFixed(3) : '0');
     }
     const U = Math.min(W / 1.4, H);
     const road = cur === 'thornwall';

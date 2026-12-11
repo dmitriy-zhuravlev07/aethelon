@@ -1120,8 +1120,27 @@ const levers = [
       width: 60px;
       height: 60px;
     }
+    /* no room for the glyph beside the name: it moves to the tile's corner as a small blueprint badge,
+       drawn like the socket it belongs in, so a part and its place on the drawing are easy to match */
+    .wb__part {
+      position: relative;
+    }
     .wb__part-name svg {
-      display: none;
+      position: absolute;
+      top: 0.3rem;
+      left: 0.3rem;
+      width: 22px;
+      height: 22px;
+      padding: 3px;
+      border-radius: 50%;
+      background: rgb(11 26 51 / 0.92);
+      box-shadow:
+        inset 0 0 0 1px rgb(214 232 252 / 0.5),
+        0 2px 6px rgb(0 0 0 / 0.5);
+    }
+    .wb__part-name path {
+      stroke: rgb(214 232 252 / 0.9);
+      stroke-width: 2.8;
     }
     .wb__part-name {
       font-size: 0.78rem;
@@ -1257,6 +1276,13 @@ const levers = [
     }
     .wb__part-name {
       font-size: 0.72rem;
+    }
+    .wb__part-name svg {
+      top: 0.2rem;
+      left: 0.2rem;
+      width: 19px;
+      height: 19px;
+      padding: 2px;
     }
     .wb__side {
       gap: 0.8rem 1.25rem;

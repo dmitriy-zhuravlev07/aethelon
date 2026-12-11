@@ -1,4 +1,4 @@
-import { gsap, reduced, mulberry32 } from './core';
+import { gsap, reduced, finePointer, mulberry32 } from './core';
 
 /**
  * The void between worlds: a fixed starfield behind the whole site.
@@ -29,7 +29,8 @@ export function initCosmos() {
   const fit = () => {
     W = window.innerWidth;
     H = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // phones redraw the sky at a lower density: the stars are dots of light, they keep their look
+    dpr = Math.min(window.devicePixelRatio || 1, finePointer ? 2 : 1.5);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
   };

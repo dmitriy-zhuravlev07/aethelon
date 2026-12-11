@@ -191,11 +191,14 @@ export function initWeb(stage: HTMLElement) {
     tip.textContent = slug ? bySlug.get(slug)!.line : '';
   };
   nodes.forEach((n, slug) => {
-    n.addEventListener('pointerenter', () => focus(slug));
-    n.addEventListener('pointerleave', () => focus(null));
-    n.addEventListener('focus', () => focus(slug));
+    // hover lighting is for a mouse: a tap goes straight to the card, without dimming the whole web on the way
+    n.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && focus(slug));
+    n.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && focus(null));
+    n.addEventListener('focus', () => n.matches(':focus-visible') && focus(slug));
     n.addEventListener('blur', () => focus(null));
     n.addEventListener('click', () => open(slug));
+    // a finger (or the mouse) coming down on a portrait starts the card's pictures before the click arrives
+    n.addEventListener('pointerdown', () => modal.warm(slug), { passive: true });
   });
 
   /* ── hero modal ────────────────────────────────────────── */

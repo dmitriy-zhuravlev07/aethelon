@@ -322,6 +322,27 @@ const fans = await Promise.all(
     };
     const close = () => closeDialog(dlg, () => opener?.focus({ preventScroll: true }));
 
+    // the covers sit in a closed dialog, where lazy images never start: fetch a cycle's fan as soon as one of its
+    // store buttons comes near the screen (or is touched first), so the covers are there when the card opens
+    const warm = (world: string) =>
+      fans.find((f) => f.dataset.fan === world)?.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((im) => (im.loading = 'eager'));
+    const near = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          warm((en.target as HTMLElement).dataset.world ?? '');
+          near.unobserve(en.target);
+        }),
+      { rootMargin: '600px 0px' },
+    );
+    document.querySelectorAll<HTMLElement>('[data-store]').forEach((b) => near.observe(b));
+    const early = (e: Event) => {
+      const btn = (e.target as Element).closest<HTMLElement>('[data-store]');
+      if (btn) warm(btn.dataset.world ?? '');
+    };
+    document.addEventListener('pointerdown', early, { passive: true });
+    document.addEventListener('focusin', early);
+
     document.addEventListener('click', (e) => {
       const btn = (e.target as Element).closest<HTMLElement>('[data-store]');
       if (btn) {

@@ -70,10 +70,21 @@ export function initHeroModal(dlg: HTMLDialogElement, get: Get) {
     slides = pics.length;
     media.classList.toggle('is-empty', !pics.length);
     media.classList.toggle('is-single', pics.length === 1);
+    // the previous hero's pictures go at once; the new ones fade in when they are ready, over the accent wash
     imgs.forEach((im, i) => {
-      if (pics[i]) im.src = pics[i];
-      else im.removeAttribute('src');
+      const src = pics[i];
       im.alt = h.name;
+      if (src && im.getAttribute('src') === src && im.complete) return;
+      im.classList.add('is-wait');
+      im.removeAttribute('src');
+      if (!src) return;
+      const show = () => {
+        if (im.getAttribute('src') === src) im.classList.remove('is-wait');
+      };
+      im.addEventListener('load', show, { once: true });
+      im.addEventListener('error', show, { once: true });
+      im.src = src;
+      if (im.complete && im.naturalWidth) show();
     });
     f('world').textContent = h.worldLine;
     f('name').textContent = h.name;
@@ -140,5 +151,14 @@ export function initHeroModal(dlg: HTMLDialogElement, get: Get) {
   };
   dlg.querySelector('[data-hm-close]')!.addEventListener('click', () => close());
   onDismiss(dlg, () => close());
-  return { open };
+  /** start loading a hero's pictures before the card is asked for (a finger on a portrait, say) */
+  const warmed = new Set<string>();
+  const warm = async (slug: string) => {
+    if (warmed.has(slug)) return;
+    warmed.add(slug);
+    const h = await get(slug);
+    // the portrait is what the card opens on; the scene follows on its own while the reader takes in the first one
+    if (h?.portrait) new Image().src = h.portrait;
+  };
+  return { open, warm };
 }

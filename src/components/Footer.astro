@@ -65,7 +65,7 @@ const year = new Date().getFullYear();
       {
         d.nav.languages.map((l) =>
           l.ready ? (
-            <a href={swapLang(Astro.url.pathname, l.code as Locale)} aria-current={l.code === lang ? 'true' : undefined}>
+            <a href={swapLang(Astro.url.pathname, l.code as Locale)} data-lang-link aria-current={l.code === lang ? 'true' : undefined}>
               {l.code.toUpperCase()}
             </a>
           ) : (

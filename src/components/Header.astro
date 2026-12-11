@@ -47,7 +47,7 @@ const here = d.nav.languages.find((l) => l.code === lang) ?? d.nav.languages[0];
             d.nav.languages.map((l) => (
               <li>
                 {l.ready ? (
-                  <a href={swapLang(Astro.url.pathname, l.code as Locale)} aria-current={l.code === lang ? 'true' : undefined}>
+                  <a href={swapLang(Astro.url.pathname, l.code as Locale)} data-lang-link aria-current={l.code === lang ? 'true' : undefined}>
                     <span class="lang__code">{l.code.toUpperCase()}</span>
                     <span class="lang__name">{l.label}</span>
                   </a>
@@ -104,7 +104,7 @@ const here = d.nav.languages.find((l) => l.code === lang) ?? d.nav.languages[0];
         {
           d.nav.languages.map((l) =>
             l.ready ? (
-              <a href={swapLang(Astro.url.pathname, l.code as Locale)} aria-current={l.code === lang ? 'true' : undefined}>
+              <a href={swapLang(Astro.url.pathname, l.code as Locale)} data-lang-link aria-current={l.code === lang ? 'true' : undefined}>
                 {l.code.toUpperCase()}
               </a>
             ) : (

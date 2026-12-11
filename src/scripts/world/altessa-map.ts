@@ -1,4 +1,4 @@
-import { gsap, reduced, whenVisible } from '../core';
+import { gsap, reduced, whenVisible, getLenis } from '../core';
 import { mulberry32 } from '../rand';
 import { EDGE_X, HORIZON, ISLANDS, ISLAND_ORDER, MAP_H, MAP_W, PLACE_SPOTS, ROSE, WINDS, type LabelDir } from '~/components/world/altessa/archipelago-layout';
 import type { IslandId } from '~/i18n/altessa/archipelago.en';
@@ -1084,7 +1084,20 @@ export function initArchipelago(root: HTMLElement) {
     });
   }
   chips.forEach((c) => c.addEventListener('click', () => select(c.dataset.chip as IslandId)));
-  root.querySelectorAll<HTMLElement>('[data-back]').forEach((b) => b.addEventListener('click', () => back()));
+  /** on a phone the island's list lies under the chart: going back to the whole chart brings the chart up again (as on Twain) */
+  const scrollToStage = () => {
+    const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 76;
+    const y = Math.max(0, window.scrollY + stage.getBoundingClientRect().top - head - 8);
+    const lenis = getLenis();
+    if (lenis) lenis.scrollTo(y, { duration: reduced ? 0 : 1, immediate: reduced });
+    else window.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
+  };
+  root.querySelectorAll<HTMLElement>('[data-back]').forEach((b) =>
+    b.addEventListener('click', () => {
+      back();
+      if (mq.matches) scrollToStage();
+    }),
+  );
   root.querySelectorAll<HTMLElement>('[data-step]').forEach((b) => b.addEventListener('click', () => step(b.dataset.step === 'next' ? 1 : -1)));
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && current) {
