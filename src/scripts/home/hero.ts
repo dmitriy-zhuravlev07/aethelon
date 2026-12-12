@@ -1,6 +1,7 @@
 import {
   gsap,
   ScrollTrigger,
+  getLenis,
   reduced,
   finePointer,
   clamp,
@@ -317,14 +318,41 @@ export function initHero(root: HTMLElement) {
   let opened = false;
   let tw: gsap.core.Tween | null = null;
   const OPEN = 0.8; // everything has landed by here; the rest of the scroll only holds the cards
+  // While the break plays out the page holds still, so a quick flick cannot carry the reader past the hero before
+  // the pieces have landed. The finger is held (touchmove), a fling already under way is stopped (overflow), and
+  // the page is kept where it stopped; it lets go the moment the cards are in place.
+  let locked = false;
+  let lockY = 0;
+  const hold = (e: Event) => e.cancelable && e.preventDefault();
+  const pin = () => window.scrollY !== lockY && window.scrollTo(0, lockY);
+  const lock = (on: boolean) => {
+    if (on === locked) return;
+    locked = on;
+    document.documentElement.classList.toggle('scroll-hold', on);
+    const lenis = getLenis();
+    if (on) {
+      lockY = window.scrollY;
+      lenis?.stop();
+      window.addEventListener('touchmove', hold, { passive: false });
+      window.addEventListener('wheel', hold, { passive: false });
+      window.addEventListener('scroll', pin, { passive: true });
+    } else {
+      lenis?.start();
+      window.removeEventListener('touchmove', hold);
+      window.removeEventListener('wheel', hold);
+      window.removeEventListener('scroll', pin);
+    }
+  };
   const playTo = (to: number) => {
     tw?.kill();
+    lock(false);
     if (!visible) {
       drive.v = to;
       return;
     }
     const span = Math.abs(to - drive.v) / OPEN;
-    tw = gsap.to(drive, { v: to, duration: (to ? 3 : 1.6) * span, ease: 'sine.inOut' });
+    if (to > drive.v) lock(true);
+    tw = gsap.to(drive, { v: to, duration: (to ? 3 : 1.6) * span, ease: 'sine.inOut', onComplete: () => lock(false) });
   };
   // in pixels scrolled into the hero: opens after a small, deliberate move; closes only back at the very top
   const pick = (px: number) => {

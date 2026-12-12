@@ -473,3 +473,10 @@ html.lenis body {
     filter: brightness(1.22) saturate(1.08);
   }
 }
+
+/* the page held still for a moment (the hero's break on phones, scripts/home/hero.ts). Only on <html>: a body
+   that clips would become a scroll box of its own and unstick the hero's stage. */
+html.scroll-hold {
+  overflow: hidden;
+  touch-action: none;
+}
