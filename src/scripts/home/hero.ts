@@ -177,7 +177,7 @@ export function initHero(root: HTMLElement) {
     [255, 248, 232],
     [255, 248, 232],
   ]);
-  const burst = Array.from({ length: 170 }, () => ({
+  const burst = Array.from({ length: lite ? 100 : 170 }, () => ({
     a: rndP() * Math.PI * 2,
     s: 0.3 + rndP() ** 1.5 * 1.8,
     g: 0.2 + rndP() * 0.6,
@@ -291,6 +291,8 @@ export function initHero(root: HTMLElement) {
     });
 
     fitWord();
+    // resized canvases come back empty: a phone takes its picture of the sphere again
+    sliced = false;
   };
 
   /* ── state ──────────────────────────────────────────────── */
@@ -344,6 +346,7 @@ export function initHero(root: HTMLElement) {
 
   let lastP = -1;
   let lastK = 0;
+  let sliced = false;
   let idleGl = 0;
   const frame = (_t: number, deltaMs: number) => {
     if (!visible) return;
@@ -390,9 +393,11 @@ export function initHero(root: HTMLElement) {
 
     /* sphere drift + tremor */
     sc.y = baseY + H * 0.05 * eT;
-    const amp = reduced ? 0 : T * T * 1.6 + pulse * 5;
-    const sx = (Math.random() - 0.5) * amp;
-    const sy = (Math.random() - 0.5) * amp;
+    // the sphere trembles as it strains. On touch screens it does not: there the frames come unevenly while a
+    // finger scrolls, and a random jolt on every frame reads as the page juddering, not the sphere
+    const amp = reduced || lite ? 0 : T * T * 1.6 + pulse * 5;
+    const sx = amp ? (Math.random() - 0.5) * amp : 0;
+    const sy = amp ? (Math.random() - 0.5) * amp : 0;
     const dy = sc.y - baseY;
     sphereEl.style.transform = `translate3d(${sx}px, ${dy + sy}px, 0) scale(${lerp(0.94, 1, intro.k)})`;
     // the sphere never fades over the title: it opens out from its centre as a solid disc,
@@ -407,7 +412,8 @@ export function initHero(root: HTMLElement) {
     const cS = 1 + 0.04 * eT + 0.12 * easeOutCubic(range(p, 0.13, 0.5));
     circle.style.opacity = String(clamp(cA));
     circle.style.transform = `translate3d(0, ${dy}px, 0) scale(${cS})`;
-    circle.style.filter = pulse > 0.01 ? `drop-shadow(0 0 ${(pulse * 10).toFixed(1)}px rgb(246 223 168 / 0.7))` : '';
+    // (a glow redrawn at a new size on every frame: desktop only)
+    if (!lite) circle.style.filter = pulse > 0.01 ? `drop-shadow(0 0 ${(pulse * 10).toFixed(1)}px rgb(246 223 168 / 0.7))` : '';
 
     /* cracks */
     const len = eT;
@@ -425,7 +431,11 @@ export function initHero(root: HTMLElement) {
 
     /* sphere shader while any slice of it is still showing */
     const flights = shards.map((s) => range(p, 0.2 + s.slot * 0.03, 0.56 + s.slot * 0.03));
-    const anyFront = intact || flights.some((F) => F < 0.55);
+    // On touch screens the pieces carry a still picture of the sphere taken at the moment it breaks, instead of
+    // the shader running on and being copied into five canvases on every frame of the flight
+    if (intact) sliced = false;
+    const snap = lite && !intact && !sliced;
+    const anyFront = lite ? intact || snap : intact || flights.some((F) => F < 0.55);
     if (sphere.ok && anyFront) sphere.render(reduced ? 3 : time, 0.15 + eT * 0.6 + pulse * 1.3);
 
     /* the arc turns a little with the pointer */
@@ -472,7 +482,7 @@ export function initHero(root: HTMLElement) {
       s.el.style.visibility = intact ? 'hidden' : 'visible';
       s.el.style.setProperty('--edge', String(range(B, 0.1, 0.6)));
 
-      if (!intact && F < 0.55) {
+      if (lite ? snap : !intact && F < 0.55) {
         s.sliceCtx.clearRect(0, 0, s.slice.width, s.slice.height);
         s.sliceCtx.drawImage(sphere.canvas, 0, 0);
       }
@@ -480,8 +490,10 @@ export function initHero(root: HTMLElement) {
       s.img.style.transform = `translate3d(${(s.mx * 10).toFixed(2)}px, ${(-s.my * 8).toFixed(2)}px, 0) scale(${1.04 + s.hover * 0.04})`;
       s.el.style.setProperty('--sheen', `${(80 - s.mx * 35 * s.hover - range(F, 0.5, 1) * 40).toFixed(1)}%`);
       s.el.style.setProperty('--lab', String(range(F, 0.82, 1)));
-      s.el.tabIndex = ready ? 0 : -1;
+      const ti = ready ? 0 : -1;
+      if (s.el.tabIndex !== ti) s.el.tabIndex = ti;
     });
+    if (snap) sliced = true;
 
     hint.style.opacity = String(intro.k * (1 - range(p, 0, 0.05)));
 

@@ -171,6 +171,7 @@ const ogImage = new URL('/og.jpg', Astro.site ?? Astro.url).href;
       import { initReveal } from '~/scripts/reveal';
       import { initTypography } from '~/scripts/typography';
       import { initLangKeep } from '~/scripts/lang-keep';
+      import { eagerNear } from '~/scripts/mobile-slider';
       initTypography();
       initScroll();
       initLangKeep();
@@ -178,6 +179,9 @@ const ogImage = new URL('/og.jpg', Astro.site ?? Astro.url).href;
       // a world page starts its own sky (the script in pages/[lang]/{world}.astro), so other pages do not load it
       initCursor();
       initReveal();
+      // a block's pictures start loading about two screens before the block arrives, all at once; the browser's
+      // own lazy loading waits for each picture, and never starts the ones clipped inside a carousel or a frame
+      document.querySelectorAll('#main > section').forEach((s) => eagerNear(s, 1600));
     </script>
   </body>
 </html>

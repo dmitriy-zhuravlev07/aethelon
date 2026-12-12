@@ -191,6 +191,8 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
     }
 
     <div class="sheet" data-scr-sheet>
+      <div class="sheet__mask" data-scr-mask>
+      <div class="sheet__in" data-scr-in>
       <svg class="parch__vines" data-scr-vines aria-hidden="true"></svg>
       <div class="parch" data-scr-parch>
         <span class="parch__frame" aria-hidden="true">
@@ -260,6 +262,8 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
           }
         </div>
       </div>
+      </div>
+      </div>
     </div>
   </div>
 </section>
@@ -317,6 +321,7 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
   /* the lower roller rides on the edge of the open sheet */
   .roll--bot {
     top: calc(var(--roll-h) * 0.3 + var(--open) - var(--roll-h) * 0.34);
+    will-change: transform;
   }
   .roll__stem {
     fill: none;
@@ -362,10 +367,22 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
     display: none;
   }
 
-  /* ---------- the sheet: unrolled by a clip, with deckled sides ---------- */
+  /* ---------- the sheet: unrolled by a sliding window, with deckled sides ----------
+     The window (.sheet__mask, a little wider than the sheet so the ivy can lean out) slides up out of place
+     and the sheet inside it slides back down by as much, so the sheet stays put and only its open length shows.
+     Both are moved by transforms alone, which the browser does without repainting the sheet. */
   .sheet {
     position: relative;
-    clip-path: inset(0 -40px calc(100% - var(--open)) -40px);
+  }
+  .sheet__mask {
+    margin-inline: -40px;
+    padding-inline: 40px;
+    overflow: hidden;
+    will-change: transform;
+  }
+  .sheet__in {
+    position: relative;
+    will-change: transform;
   }
   .parch {
     --ink: #2d2418;
@@ -682,21 +699,16 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
     .scr__body {
       filter: none;
     }
-    .sheet::before {
+    .sheet__in::before {
       content: '';
       position: absolute;
       inset: 0 0.8%;
       z-index: -1;
       pointer-events: none;
-      box-shadow: 0 26px 34px rgb(0 0 0 / 0.55);
-      will-change: transform;
-    }
-    .parch {
-      will-change: transform;
+      box-shadow: 0 0 34px rgb(0 0 0 / 0.55);
     }
     .roll {
       filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.5));
-      will-change: transform;
     }
   }
 </style>
@@ -717,6 +729,9 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
 
   document.querySelectorAll<HTMLElement>('[data-scr]').forEach((root) => {
     const body = root.querySelector<HTMLElement>('[data-scr-body]')!;
+    const mask = root.querySelector<HTMLElement>('[data-scr-mask]')!;
+    const inner = root.querySelector<HTMLElement>('[data-scr-in]')!;
+    const rollBot = root.querySelector<HTMLElement>('.roll--bot')!;
     const parch = root.querySelector<HTMLElement>('[data-scr-parch]')!;
     const svg = root.querySelector<SVGSVGElement>('[data-scr-vines]')!;
     let H = 0;
@@ -789,16 +804,28 @@ const TONES = ['#4f7a35', '#6b9a47', '#3c5f2a'];
       }
     };
 
+    // the lower roller and the window are moved by transforms only (no layout, no repaint on each frame);
+    // the CSS keeps --open for a page without scripts, where the roller sits at the foot of the open sheet
     const set = (open: number) => {
-      body.style.setProperty('--open', `${open.toFixed(1)}px`);
-      // the ivy is already in place along the whole sheet; the unrolling clip alone reveals it
+      const shut = Math.max(0, H - open);
+      mask.style.transform = `translate3d(0, ${(-shut).toFixed(1)}px, 0)`;
+      inner.style.transform = `translate3d(0, ${shut.toFixed(1)}px, 0)`;
+      rollBot.style.transform = `translate3d(0, ${open.toFixed(1)}px, 0)`;
     };
+    body.style.setProperty('--open', '0px');
 
     grow();
     // the pictures in the sheet are revealed by the clip, not by scrolling them into view: load them before the sheet arrives
     eagerNear(root, 1200);
-    // without motion the sheet stays fully open (--open: 100% in the styles), whatever its height becomes
-    if (reduced) return;
+    // without motion the sheet stays fully open, whatever its height becomes
+    if (reduced) {
+      set(H);
+      new ResizeObserver(() => {
+        H = parch.offsetHeight;
+        set(H);
+      }).observe(parch);
+      return;
+    }
     const state = { p: 0 };
     const MIN = 160;
     const apply = () => set(MIN + (H - MIN) * state.p);

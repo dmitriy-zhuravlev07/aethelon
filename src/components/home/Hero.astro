@@ -185,6 +185,12 @@ const letters = [...d.hero.title];
     opacity: 0;
     filter: drop-shadow(0 0 3px rgb(255 246 226 / 0.95)) drop-shadow(0 0 12px rgb(246 223 168 / 0.6));
   }
+  /* touch screens: one glow on the cracks instead of two (it is redrawn on every frame as they grow) */
+  @media (pointer: coarse) {
+    .hero__cracks {
+      filter: drop-shadow(0 0 4px rgb(255 246 226 / 0.9));
+    }
+  }
   .hero__cracks :global(.crack) {
     fill: none;
     stroke: #fff8e8;
