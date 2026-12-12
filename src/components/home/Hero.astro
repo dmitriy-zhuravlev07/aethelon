@@ -105,6 +105,13 @@ const letters = [...d.hero.title];
     position: relative;
     height: 220vh;
   }
+  /* touch screens: the break plays by itself as soon as the reader starts down, so the stage only needs to
+     hold a little while for the cards to land, not a long stretch where nothing moves */
+  @media not all and (pointer: fine) {
+    .hero {
+      height: 145svh;
+    }
+  }
   :global(.reduced) .hero {
     height: 100svh;
   }
@@ -257,6 +264,38 @@ const letters = [...d.hero.title];
   }
   .shard__back {
     transform: rotateY(180deg);
+  }
+  /* touch screens: no real 3D. A piece turns by narrowing to an edge and widening again, and swaps its faces at
+     the edge (scripts/home/hero.ts). The painting on the back is drawn all along at a trace of opacity, so it is
+     ready when the piece turns instead of showing an empty frame while the phone paints it. */
+  .hero--flat .hero__shards,
+  .hero--flat .shard {
+    transform-style: flat;
+  }
+  .hero--flat .shard__front,
+  .hero--flat .shard__back {
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+  }
+  .hero--flat .shard__back {
+    transform: none;
+    opacity: 0.01;
+  }
+  .hero--flat .shard.is-back .shard__back {
+    opacity: 1;
+  }
+  .hero--flat .shard.is-back .shard__front {
+    visibility: hidden;
+  }
+  /* and no blending: a light screened over the scene is recomposed with everything under it on every frame;
+     over this dark sky a plain light looks the same. The flash and the halo are kept as ready layers. */
+  .hero--flat .hero__core,
+  .hero--flat .shard__sheen {
+    mix-blend-mode: normal;
+  }
+  .hero--flat .hero__core,
+  .hero--flat .hero__halo {
+    will-change: transform, opacity;
   }
   .shard__crystal {
     position: absolute;

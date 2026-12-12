@@ -191,6 +191,11 @@ const ogImage = new URL('/og.jpg', Astro.site ?? Astro.url).href;
   .cosmos {
     position: fixed;
     inset: 0;
+    /* as tall as the screen with the address bar hidden: on a phone the bar slides away while scrolling, and a
+       sky sized to the smaller screen left a dark strip at the bottom until it caught up */
+    bottom: auto;
+    height: 100vh;
+    height: 100lvh;
     z-index: 0;
     pointer-events: none;
     overflow: hidden;
@@ -247,6 +252,19 @@ const ogImage = new URL('/og.jpg', Astro.site ?? Astro.url).href;
   }
   .reduced .cosmos__nebula {
     animation: none;
+  }
+  /* touch screens: the clouds are soft gradients already; a blur redrawn over the whole screen on every frame
+     (it was animated) only kept the phone's graphics busy. There they just breathe in opacity. */
+  @media not all and (pointer: fine) {
+    .cosmos__nebula {
+      filter: none;
+      animation-name: nebula-soft;
+    }
+  }
+  @keyframes nebula-soft {
+    to {
+      opacity: 0.7;
+    }
   }
   @keyframes nebula {
     to {

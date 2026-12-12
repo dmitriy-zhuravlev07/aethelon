@@ -127,6 +127,7 @@ export function initHero(root: HTMLElement) {
   // touch screens (phones, tablets) get a lighter sphere: one octave of noise less and fewer pixels;
   // the veins are soft light, the difference does not show at that size
   const lite = !finePointer;
+  root.classList.toggle('hero--flat', lite && !reduced);
   const sphere = createSphere(glCanvas, lite);
   const fx = fxCanvas.getContext('2d')!;
 
@@ -145,6 +146,7 @@ export function initHero(root: HTMLElement) {
     slot: i,
     hover: 0,
     hoverTarget: 0,
+    isBack: false,
     mx: 0,
     my: 0,
     mxT: 0,
@@ -322,13 +324,14 @@ export function initHero(root: HTMLElement) {
       return;
     }
     const span = Math.abs(to - drive.v) / OPEN;
-    tw = gsap.to(drive, { v: to, duration: (to ? 2.6 : 1.5) * span, ease: 'sine.inOut' });
+    tw = gsap.to(drive, { v: to, duration: (to ? 3 : 1.6) * span, ease: 'sine.inOut' });
   };
-  const pick = (pr: number) => {
-    if (!opened && pr > 0.035) {
+  // in pixels scrolled into the hero: opens after a small, deliberate move; closes only back at the very top
+  const pick = (px: number) => {
+    if (!opened && px > 24) {
       opened = true;
       playTo(OPEN);
-    } else if (opened && pr < 0.012) {
+    } else if (opened && px < 4) {
       opened = false;
       playTo(0);
     }
@@ -341,9 +344,9 @@ export function initHero(root: HTMLElement) {
       end: 'bottom bottom',
       onUpdate: (self) => {
         target = self.progress;
-        if (lite) pick(self.progress);
+        if (lite) pick(self.progress * (self.end - self.start));
       },
-      onRefresh: (self) => lite && pick(self.progress),
+      onRefresh: (self) => lite && pick(self.progress * (self.end - self.start)),
     });
   }
 
@@ -459,9 +462,12 @@ export function initHero(root: HTMLElement) {
     /* inner light at the junction */
     const jx = sc.x + J[0] * sc.r + sx;
     const jy = sc.y + J[1] * sc.r + sy;
-    const flash = Math.sin(Math.PI * range(p, 0.12, 0.34));
-    core.style.transform = `translate3d(${jx}px, ${jy}px, 0) translate(-50%, -50%) scale(${0.3 + 0.6 * eT + 3 * flash})`;
-    core.style.opacity = String(intro.k * clamp(0.3 * eT * (1 - range(p, 0.3, 0.5)) + 1.1 * flash));
+    // on touch screens the flash belongs to the break, not to the pieces finding their way back
+    const flash = lite && !opened ? 0 : Math.sin(Math.PI * range(p, 0.12, 0.34));
+    // (on touch screens a softer, smaller flash: a white-out of half the screen read as a glitch there)
+    const fk = lite ? 0.6 : 1;
+    core.style.transform = `translate3d(${jx}px, ${jy}px, 0) translate(-50%, -50%) scale(${0.3 + 0.6 * eT + 3 * fk * flash})`;
+    core.style.opacity = String(intro.k * clamp(0.3 * eT * (1 - range(p, 0.3, 0.5)) + 1.1 * fk * flash));
 
     /* sphere shader while any slice of it is still showing */
     const flights = shards.map((s) => range(p, 0.2 + s.slot * 0.03, 0.56 + s.slot * 0.03));
@@ -500,7 +506,7 @@ export function initHero(root: HTMLElement) {
       s.mx += (s.mxT - s.mx) * Math.min(1, dt * 8);
       s.my += (s.myT - s.my) * Math.min(1, dt * 8);
 
-      const bob = reduced || !ready ? 0 : Math.sin(time * 0.9 + s.slot * 1.3) * 4 * range(p, 0.7, 0.8);
+      const bob = reduced || lite || !ready ? 0 : Math.sin(time * 0.9 + s.slot * 1.3) * 4 * range(p, 0.7, 0.8);
       const arc = Math.sin(Math.PI * eF);
       const x = lerp(bx, c.x, eF);
       const y = lerp(by, c.y, eF) - arc * H * 0.08 + bob;
@@ -510,10 +516,28 @@ export function initHero(root: HTMLElement) {
       const ry = lerp(bRotY, 0, eF) + flip - s.mx * 14 * s.hover;
       const rz = lerp((k % 2 ? 1 : -1) * 4 * eB, c.rot, eF) + arc * (s.slot < 2 ? -16 : 16);
 
-      s.el.style.transform =
-        `translate3d(${(x - c.w / 2).toFixed(2)}px, ${(y - c.h / 2).toFixed(2)}px, ${z.toFixed(1)}px) ` +
-        `rotateZ(${rz.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg)`;
-      s.el.style.visibility = intact ? 'hidden' : 'visible';
+      if (lite) {
+        // flat: depth becomes size, the turn becomes a narrowing to the edge and back, the faces swap at the edge
+        const k = 1600 / (1600 - Math.min(z, 900));
+        const sxK = Math.max(0.02, Math.abs(Math.cos((flip * Math.PI) / 180)));
+        const syK = Math.max(0.7, Math.cos((rx * Math.PI) / 180));
+        s.el.style.transform =
+          `translate3d(${(x - c.w / 2).toFixed(2)}px, ${(y - c.h / 2).toFixed(2)}px, 0) ` +
+          `rotate(${rz.toFixed(2)}deg) scale(${(k * sxK).toFixed(3)}, ${(k * syK).toFixed(3)})`;
+        const back = flip > 90;
+        if (back !== s.isBack) {
+          s.isBack = back;
+          s.el.classList.toggle('is-back', back);
+        }
+        // from the first crack the pieces are laid out, all but invisible, so the phone has them painted in time
+        s.el.style.visibility = intact && p < 0.01 ? 'hidden' : 'visible';
+        s.el.style.opacity = intact ? '0.01' : '';
+      } else {
+        s.el.style.transform =
+          `translate3d(${(x - c.w / 2).toFixed(2)}px, ${(y - c.h / 2).toFixed(2)}px, ${z.toFixed(1)}px) ` +
+          `rotateZ(${rz.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg)`;
+        s.el.style.visibility = intact ? 'hidden' : 'visible';
+      }
       s.el.style.setProperty('--edge', String(range(B, 0.1, 0.6)));
 
       if (lite ? snap : !intact && F < 0.55) {

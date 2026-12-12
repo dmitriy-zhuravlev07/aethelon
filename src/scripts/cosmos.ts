@@ -28,7 +28,9 @@ export function initCosmos() {
 
   const fit = () => {
     W = window.innerWidth;
-    H = window.innerHeight;
+    // the sky is as tall as the screen with the browser's address bar hidden (CSS: 100lvh), so it stays the
+    // same size while the bar slides in and out on a phone, and never leaves a dark strip under it
+    H = canvas.clientHeight || window.innerHeight;
     // phones redraw the sky at a lower density: the stars are dots of light, they keep their look
     dpr = Math.min(window.devicePixelRatio || 1, finePointer ? 2 : 1.5);
     canvas.width = Math.round(W * dpr);
@@ -159,7 +161,9 @@ export function initCosmos() {
   // over the same field of stars (three screens tall, so a taller window is still full of them).
   // A new width, or a height past what the field covers, lays the stars out again.
   window.addEventListener('resize', () => {
-    if (window.innerWidth === W && window.innerHeight * 2 <= fieldH) fit();
+    const h = canvas.clientHeight || window.innerHeight;
+    if (window.innerWidth === W && h === H) return;
+    if (window.innerWidth === W && h * 2 <= fieldH) fit();
     else build();
     if (reduced) draw(0); // nothing redraws a still sky by itself
   });

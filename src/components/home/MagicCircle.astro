@@ -94,6 +94,7 @@ const orbits = worlds.map((w, i) => ({
 
 <style>
   .mcircle {
+    will-change: transform, opacity;
     position: absolute;
     pointer-events: none;
     opacity: 0;
@@ -141,6 +142,14 @@ const orbits = worlds.map((w, i) => ({
   .mc-mote-glow {
     opacity: 0.35;
     filter: blur(5px);
+  }
+  /* touch screens: the glows of the sparks and motes without blur (redrawn on every frame as they turn) */
+  @media not all and (pointer: fine) {
+    .mc-spark-glow,
+    .mc-mote-glow {
+      filter: none;
+      opacity: 0.18;
+    }
   }
   .mc-outer,
   .mc-dots,
