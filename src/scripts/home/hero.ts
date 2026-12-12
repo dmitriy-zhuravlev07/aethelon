@@ -307,12 +307,43 @@ export function initHero(root: HTMLElement) {
   let gmxT = 0;
   let gmyT = 0;
 
+  // On touch screens the break is not tied to the finger: a slow or hesitant scroll moved the sphere back and
+  // forth across the moment it breaks, and the flash, the cracks and the pieces flickered with it. There, once the
+  // reader starts down, the whole break plays through by itself at its own pace (crack, burst, the pieces flying
+  // to their cards), and it plays back the same way only when they return to the very top.
+  const drive = { v: target };
+  let opened = false;
+  let tw: gsap.core.Tween | null = null;
+  const OPEN = 0.8; // everything has landed by here; the rest of the scroll only holds the cards
+  const playTo = (to: number) => {
+    tw?.kill();
+    if (!visible) {
+      drive.v = to;
+      return;
+    }
+    const span = Math.abs(to - drive.v) / OPEN;
+    tw = gsap.to(drive, { v: to, duration: (to ? 2.6 : 1.5) * span, ease: 'sine.inOut' });
+  };
+  const pick = (pr: number) => {
+    if (!opened && pr > 0.035) {
+      opened = true;
+      playTo(OPEN);
+    } else if (opened && pr < 0.012) {
+      opened = false;
+      playTo(0);
+    }
+  };
+
   if (!reduced) {
     ScrollTrigger.create({
       trigger: root,
       start: 'top top',
       end: 'bottom bottom',
-      onUpdate: (self) => (target = self.progress),
+      onUpdate: (self) => {
+        target = self.progress;
+        if (lite) pick(self.progress);
+      },
+      onRefresh: (self) => lite && pick(self.progress),
     });
   }
 
@@ -352,8 +383,11 @@ export function initHero(root: HTMLElement) {
     if (!visible) return;
     const dt = Math.min(deltaMs, 50) / 1000;
     time += dt;
-    p += (target - p) * (reduced ? 1 : Math.min(1, dt * 8));
-    if (Math.abs(target - p) < 0.0004) p = target;
+    if (lite && !reduced) p = drive.v;
+    else {
+      p += (target - p) * (reduced ? 1 : Math.min(1, dt * 8));
+      if (Math.abs(target - p) < 0.0004) p = target;
+    }
 
     // at rest at the top (the whole sphere, nothing scrolled, the intro done, the pointer still) only the sphere
     // itself turns: every other value would be written again unchanged, so the frame draws the sphere and stops.
@@ -540,6 +574,14 @@ export function initHero(root: HTMLElement) {
     );
     gsap.to(intro, { k: 1, duration: 2, ease: 'power2.out', delay: 0.3 });
   };
+
+  // the worlds' paintings on the backs of the pieces sit hidden until the sphere breaks; decoded only then, a
+  // phone showed an empty frame for a moment as each piece turned. Decode them as soon as they arrive.
+  root.querySelectorAll<HTMLImageElement>('.shard__img img').forEach((img) => {
+    const dec = () => img.decode?.().catch(() => {});
+    if (img.complete) dec();
+    else img.addEventListener('load', dec, { once: true });
+  });
 
   layout();
   new ResizeObserver(() => layout()).observe(stage);

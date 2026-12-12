@@ -13,6 +13,8 @@
   margin: 0;
 }
 html {
+  /* no grey-blue system box over whatever is tapped: the controls answer in the site's own way (below) */
+  -webkit-tap-highlight-color: transparent;
   /* nothing may push the page sideways on phones */
   overflow-x: hidden;
   overflow-x: clip;
@@ -459,5 +461,15 @@ html.lenis body {
     background:
       radial-gradient(70% 60% at 50% 0%, rgb(246 223 168 / 0.3), transparent 70%),
       var(--void-1);
+  }
+}
+
+/* ── A tap, in the site's style ────────────────────────────── */
+/* Phones have no hover, so a pressed control lights up a little warmer for as long as the finger is on it.
+   Not the pieces of the hero, the books on the shelf or the newspaper: they are drawn in 3D, which a filter would
+   flatten; each of them answers a tap its own way. */
+@media (pointer: coarse) {
+  :where(a, button, [role='button'], summary, label):active:not(.shard, .bk, .bk *, .gz *) {
+    filter: brightness(1.22) saturate(1.08);
   }
 }
