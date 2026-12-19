@@ -317,7 +317,8 @@ export function initHero(root: HTMLElement) {
   const drive = { v: target };
   let opened = false;
   let tw: gsap.core.Tween | null = null;
-  const OPEN = 0.8; // everything has landed by here; the rest of the scroll only holds the cards
+  const OPEN = 0.72; // every piece has landed (and the cards take taps) by here
+  const FREE = 0.6; // the page lets go here: the last pieces are already settling into place
   // While the break plays out the page holds still, so a quick flick cannot carry the reader past the hero before
   // the pieces have landed. The finger is held (touchmove), a fling already under way is stopped (overflow), and
   // the page is kept where it stopped; it lets go the moment the cards are in place.
@@ -351,8 +352,15 @@ export function initHero(root: HTMLElement) {
       return;
     }
     const span = Math.abs(to - drive.v) / OPEN;
-    if (to > drive.v) lock(true);
-    tw = gsap.to(drive, { v: to, duration: (to ? 3 : 1.6) * span, ease: 'sine.inOut', onComplete: () => lock(false) });
+    if (to > drive.v && drive.v < FREE) lock(true);
+    tw = gsap.to(drive, {
+      v: to,
+      duration: (to ? 2.7 : 1.5) * span,
+      ease: 'sine.inOut',
+      // not held through the slow end of the ease: free as soon as the cards are all but in place
+      onUpdate: () => locked && drive.v >= FREE && lock(false),
+      onComplete: () => lock(false),
+    });
   };
   // in pixels scrolled into the hero: opens after a small, deliberate move; closes only back at the very top
   const pick = (px: number) => {
