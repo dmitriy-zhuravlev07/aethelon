@@ -105,4 +105,4 @@ All illustrations, texts, characters and code were made for this project. The bo
 
 ## License
 
-© 2026. All rights reserved. The source is published for portfolio review; please do not reuse the artwork or texts without permission.
+© 2026. All rights reserved. The original code, artwork, and text are published for portfolio review. See [LICENSE](LICENSE) for the copyright notice.
