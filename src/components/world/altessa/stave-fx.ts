@@ -11,6 +11,9 @@
  *   peak     the moment that shows the stave best (reduced motion shows only this),
  *   done     from here the next stave may be struck.
  * Scene coordinates are 800 × 500, y down; the wind blows to the right, the enemy is on the right.
+ * A part that both turns and travels names its svgOrigin once, in the first tween that turns it. GSAP reads
+ * svgOrigin where the part is now, so naming it again on a part already moved and turned shifts the pivot, and
+ * the part comes back beside its place instead of in it.
  */
 import { gsap } from '~/scripts/core';
 import { runeById, type RuneId } from './runes';
@@ -116,7 +119,7 @@ function puff(tl: TL, parent: Element, x: number, y: number, pos: number, n = 5,
 /** a person goes down on their knees, and back up later */
 function kneel(tl: TL, el: Element, x: number, y: number, pos: number, s = 0.7, hold = 1.2) {
   tl.to(el, { scaleY: s, svgOrigin: at(x, y), duration: 0.3, ease: 'power3.in' }, pos);
-  tl.to(el, { scaleY: 1, svgOrigin: at(x, y), duration: 0.6, ease: 'power2.out' }, pos + 0.3 + hold);
+  tl.to(el, { scaleY: 1, duration: 0.6, ease: 'power2.out' }, pos + 0.3 + hold);
 }
 /** a short shake */
 function shake(tl: TL, el: Element, pos: number, amp = 3, times = 6) {
@@ -162,7 +165,7 @@ const NAMED: Record<StaveFx, Build> = {
     tl.addLabel('peak', 1.15);
     tl.to(A, { x: 6, duration: 0.4, ease: 'sine.inOut' }, 1.25);
     tl.to(A, { y: 0, x: 0, rotation: 0, duration: 0.5, ease: 'power2.in' }, 1.65);
-    kneel(tl, A, fa.x, fa.y, 2.12, 0.62, 0.5);
+    kneel(tl, A, fa.x, fa.y, 2.15, 0.62, 0.5);
     tl.to(S.s('foe'), { y: 4, duration: 0.08, yoyo: true, repeat: 1 }, 2.15);
     puff(tl, S.fx, fa.x, fa.y, 2.15, 6, '#d8d2c6', -10);
     tl.addLabel('done', 2.2);
@@ -184,8 +187,8 @@ const NAMED: Record<StaveFx, Build> = {
       {
         keyframes: [
           { x: -30, y: -80, rotation: -400, duration: 0.6, ease: 'power2.out', svgOrigin: o },
-          { x: -80, y: -60, rotation: -760, duration: 0.5, ease: 'none', svgOrigin: o },
-          { x: -110, y: 260, rotation: -1300, opacity: 0, duration: 1, ease: 'power2.in', svgOrigin: o },
+          { x: -80, y: -60, rotation: -760, duration: 0.5, ease: 'none' },
+          { x: -110, y: 260, rotation: -1300, opacity: 0, duration: 1, ease: 'power2.in' },
         ],
       },
       0.4,
@@ -292,7 +295,7 @@ const NAMED: Record<StaveFx, Build> = {
     tl.to(hook, { x: dx, y: -40, rotation: -40, svgOrigin: at(hx, hy), duration: 0.5, ease: 'power2.out' }, 0.5);
     tl.addLabel('peak', 1.05);
     tl.to(hp, { y: 160, duration: 0.9, ease: 'power2.in', onUpdate: upd }, 2.1);
-    tl.to(hook, { y: 160, rotation: 20, svgOrigin: at(hx, hy), duration: 0.9, ease: 'power2.in' }, 2.1);
+    tl.to(hook, { y: 160, rotation: 20, duration: 0.9, ease: 'power2.in' }, 2.1);
     tl.to([rope, hook], { opacity: 0, duration: 0.3 }, 2.8);
     tl.set(hook, { x: 0, y: 0, rotation: 0 }, 3.2);
     tl.to(hook, { opacity: 1, duration: 0.4 }, 3.25);
@@ -431,7 +434,7 @@ const NAMED: Record<StaveFx, Build> = {
     tl.addLabel('peak', 0.48);
     const M = S.s('me');
     tl.to(M, { x: -16, rotation: -12, svgOrigin: at(me.x, me.y), duration: 0.25, ease: 'power3.out' }, 0.42);
-    tl.to(M, { x: 0, rotation: 0, svgOrigin: at(me.x, me.y), duration: 0.9, ease: 'power2.inOut' }, 1.5);
+    tl.to(M, { x: 0, rotation: 0, duration: 0.9, ease: 'power2.inOut' }, 1.5);
     tl.addLabel('done', 1.4);
   },
 
@@ -466,7 +469,7 @@ const NAMED: Record<StaveFx, Build> = {
     tl.to(b, { y: -440, rotation: 120, svgOrigin: at(bx, by - 14), duration: 0.6, ease: 'power2.in' }, 1.5);
     tl.addLabel('done', 1.7);
     // it does come down, and close
-    tl.set(b, { rotation: 0, x: 0, svgOrigin: at(bx, by - 14) }, 3.4);
+    tl.set(b, { rotation: 0, x: 0 }, 3.4);
     tl.to(b, { y: 0, duration: 0.9, ease: 'bounce.out' }, 3.4);
     tl.to(S.s('ours'), { y: 3, duration: 0.07, yoyo: true, repeat: 1 }, 3.72);
     puff(tl, S.fx, bx, by, 3.72, 5, '#d8d2c6', -8);
@@ -546,12 +549,12 @@ const NAMED: Record<StaveFx, Build> = {
     tl.to(S.s('foeSwing'), { keyframes: kf([{ scaleX: 0.82 }, { scaleX: 1.06 }, { scaleX: 0.86 }, { scaleX: 1.03 }, { scaleX: 1 }], 1.6, at(652, 160)) }, 0.2);
     const hat = S.s('hat');
     const ho = at(fa.x, fa.y - 56);
-    tl.to(hat, { keyframes: [{ x: -40, y: -100, rotation: -260, duration: 0.7, ease: 'power2.out', svgOrigin: ho }, { x: -90, y: 260, rotation: -620, opacity: 0, duration: 1.2, ease: 'power2.in', svgOrigin: ho }] }, 0.3);
+    tl.to(hat, { keyframes: [{ x: -40, y: -100, rotation: -260, duration: 0.7, ease: 'power2.out', svgOrigin: ho }, { x: -90, y: 260, rotation: -620, opacity: 0, duration: 1.2, ease: 'power2.in' }] }, 0.3);
     tl.addLabel('peak', 0.75);
     tl.to(S.s('foeA'), { keyframes: kf([{ rotation: 9 }, { rotation: -7 }, { rotation: 5 }, { rotation: 0 }], 1.2, at(fa.x, fa.y)) }, 0.3);
     shake(tl, S.s('foeB'), 0.35, 2.5, 10);
     tl.addLabel('done', 1.6);
-    tl.set(hat, { x: 0, y: 0, rotation: 0, svgOrigin: ho }, 3);
+    tl.set(hat, { x: 0, y: 0, rotation: 0 }, 3);
     tl.to(hat, { opacity: 1, duration: 0.5 }, 3.05);
   },
 
@@ -893,9 +896,9 @@ const GENERIC: Record<RuneId, Build> = {
     const pen = S.s('foePennant');
     const po = at(676, 26);
     sparks(tl, S.fx, 652, 26, 0.25, 8, C.azure, 26);
-    tl.to(pen, { keyframes: [{ x: -10, y: 60, rotation: 40, duration: 0.6, svgOrigin: po, ease: 'sine.inOut' }, { x: -60, y: 200, rotation: -30, duration: 0.8, svgOrigin: po, ease: 'sine.inOut' }, { x: -110, y: 360, rotation: 50, opacity: 0, duration: 0.9, svgOrigin: po, ease: 'sine.inOut' }] }, 0.3);
+    tl.to(pen, { keyframes: [{ x: -10, y: 60, rotation: 40, duration: 0.6, svgOrigin: po, ease: 'sine.inOut' }, { x: -60, y: 200, rotation: -30, duration: 0.8, ease: 'sine.inOut' }, { x: -110, y: 360, rotation: 50, opacity: 0, duration: 0.9, ease: 'sine.inOut' }] }, 0.3);
     tl.addLabel('peak', 0.9);
-    tl.set(pen, { x: 0, y: 0, rotation: 0, svgOrigin: po }, 3);
+    tl.set(pen, { x: 0, y: 0, rotation: 0 }, 3);
     tl.to(pen, { opacity: 1, duration: 0.6 }, 3.05);
   },
   mer(tl, S) {
