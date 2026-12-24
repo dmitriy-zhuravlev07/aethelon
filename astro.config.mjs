@@ -21,7 +21,7 @@ const freshDevImages = {
 };
 
 export default defineConfig({
-  site: 'https://aethelon.example',
+  site: 'https://aethelon.dzlabs.workers.dev',
   trailingSlash: 'ignore',
   devToolbar: { enabled: false },
   /**
