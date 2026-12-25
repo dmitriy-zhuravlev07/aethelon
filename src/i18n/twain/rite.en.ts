@@ -49,6 +49,8 @@ export interface RiteContent {
   lead: string;
   /** accessible name of the four candles; "{n}" is the step being chosen, "{total}" the number of steps */
   progress: string;
+  /** phones: the button that takes the picture standing in the middle of the row */
+  choose: string;
   steps: RiteStep[];
   /** the line shown while the dark falls, before the Totem appears */
   dark: string;
@@ -74,6 +76,7 @@ export const rite: RiteContent = {
   title: 'The Rite of Meeting',
   lead: 'Everyone in Calvere meets their Totem once, in youth, on an evening the priest chooses. Four choices, made quickly and without explaining them, and something steps out of the dark that will walk beside you for the rest of your life.',
   progress: 'Choice {n} of {total}',
+  choose: 'Choose',
   steps: [
     {
       id: 'door',

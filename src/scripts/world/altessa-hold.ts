@@ -27,8 +27,8 @@ const DH = 860;
 /* where the island hangs, and the ring of the stave round it */
 const O: Pt = [500, 402];
 const C: Pt = [500, 430];
-const RX = 392; // a true circle: the stave runs round the island evenly
-const RY = 392;
+const RING = 392; // a true circle: the stave runs round the island evenly
+const EDGE = 5; // air kept between the band and the edge of the canvas
 
 const GOLD: RGB = [220, 189, 126];
 const GOLD_HI: RGB = [246, 229, 184];
@@ -667,21 +667,19 @@ export function initHold(root: HTMLElement) {
 
   /* ---------- the ring ---------- */
   type Slot = { id: RuneId | null; a: number; x: number; y: number; nx: number; ny: number; phi: number; on: number; lit: number };
+  let R = RING;
   const slots: Slot[] = SEQ.map((id, k) => {
     const a = -Math.PI / 2 + (k * TAU) / N;
-    const nx0 = Math.cos(a) / RX;
-    const ny0 = Math.sin(a) / RY;
-    const nl = Math.hypot(nx0, ny0);
-    const nx = nx0 / nl;
-    const ny = ny0 / nl;
-    return { id, a, x: C[0] + RX * Math.cos(a), y: C[1] + RY * Math.sin(a), nx, ny, phi: Math.atan2(ny, nx) + Math.PI / 2, on: k * STEP, lit: 0 };
+    const nx = Math.cos(a);
+    const ny = Math.sin(a);
+    return { id, a, x: C[0] + R * nx, y: C[1] + R * ny, nx, ny, phi: Math.atan2(ny, nx) + Math.PI / 2, on: k * STEP, lit: 0 };
   });
   const realSlots = slots.map((s, i) => (s.id ? i : -1)).filter((i) => i >= 0);
   const paths = new Map<RuneId, { axis: Path2D; marks: Path2D }>();
   for (const s of slots) if (s.id && !paths.has(s.id)) paths.set(s.id, { axis: new Path2D(runeById[s.id].axis), marks: new Path2D(runeById[s.id].marks) });
   let sc = 0.42; // rune scale in the ring
   const bandHalf = () => 44 * sc + 7;
-  const paramAngle = (x: number, y: number) => Math.atan2((y - C[1]) / RY, (x - C[0]) / RX);
+  const paramAngle = (x: number, y: number) => Math.atan2(y - C[1], x - C[0]);
   const angDiff = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   const nearestSlot = (x: number, y: number) => {
     const a = paramAngle(x, y);
@@ -949,13 +947,13 @@ export function initHold(root: HTMLElement) {
       for (const [a0, a1] of arcs)
         for (const d of [-bh, bh]) {
           c.beginPath();
-          c.ellipse(C[0], C[1], RX + d, RY + d, 0, a0, a1);
+          c.ellipse(C[0], C[1], R + d, R + d, 0, a0, a1);
           c.stroke();
         }
       // a small lozenge between places
       const am = s.a + h;
-      const x = C[0] + RX * Math.cos(am);
-      const y = C[1] + RY * Math.sin(am);
+      const x = C[0] + R * Math.cos(am);
+      const y = C[1] + R * Math.sin(am);
       c.save();
       c.translate(x, y);
       c.rotate(s.phi + h);
@@ -1242,7 +1240,7 @@ export function initHold(root: HTMLElement) {
       c.lineWidth = 1.3 * px;
       for (const d of [-bh, bh]) {
         c.beginPath();
-        c.ellipse(C[0], C[1], RX + d, RY + d, 0, s.a - h, s.a + h);
+        c.ellipse(C[0], C[1], R + d, R + d, 0, s.a - h, s.a + h);
         c.stroke();
       }
       glow(c, s.x, s.y, 44 * sc + 14, GOLD, a * 0.45, false);
@@ -1482,6 +1480,12 @@ export function initHold(root: HTMLElement) {
     canvas.height = Math.round(W * (DH / DW) * dpr);
     // runes stay legible on a phone
     sc = Math.max(0.42, 22 / (88 * S));
+    // larger runes make a wider band: the ring draws in a little, so its outer line stays inside the canvas
+    R = Math.min(RING, DH / 2 - EDGE - bandHalf());
+    for (const s of slots) {
+      s.x = C[0] + R * s.nx;
+      s.y = C[1] + R * s.ny;
+    }
     // the painted pieces are drawn in design units, so the old ones serve while a window is being dragged;
     // they are painted again once the size has settled
     clearTimeout(bakeT);

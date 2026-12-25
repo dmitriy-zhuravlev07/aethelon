@@ -262,8 +262,10 @@ const small = ['order', 'carved', 'cracks', 'calm'] as const;
     padding-top: 1rem;
     border-top: 1px solid var(--gold-faint);
   }
+  /* the column never grows with a long name: the runes keep one width in every family and language */
   .family {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .family__name {
@@ -446,12 +448,14 @@ const small = ['order', 'carved', 'cracks', 'calm'] as const;
       padding-top: 0.7rem;
     }
     .family {
-      grid-template-columns: none;
+      grid-template-columns: minmax(0, 1fr);
       align-items: start;
       gap: 0.35rem;
     }
     .family__name {
       font-size: 0.6rem;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
     }
     .family__runes {
       grid-template-columns: repeat(2, minmax(0, 1fr));

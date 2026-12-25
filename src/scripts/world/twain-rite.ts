@@ -980,6 +980,13 @@ export function initRite(root: HTMLElement) {
       const n = optsOf(s).length;
       return centre(s, Math.min(n - 1, Math.max(0, activeOf(s) + Number(go.dataset.swipeGo))), true);
     }
+    // phones: the button under the row takes the picture in the middle
+    if (target.closest('[data-swipe-choose]')) {
+      const s = steps[step];
+      const pic = s && optsOf(s)[activeOf(s)];
+      if (pic) choose(pic);
+      return;
+    }
     const slot = target.closest<HTMLButtonElement>('[data-slot]');
     if (slot && !slot.disabled && !busy) {
       const id = slot.dataset.slot as TotemId;

@@ -363,10 +363,13 @@ const here = d.nav.languages.find((l) => l.code === lang) ?? d.nav.languages[0];
       radial-gradient(80% 50% at 50% 100%, rgb(215 178 108 / 0.08), transparent 70%),
       radial-gradient(70% 40% at 0% 0%, rgb(92 70 160 / 0.12), transparent 70%),
       rgb(4 5 11 / 0.98);
-    padding: 0.75rem var(--gutter) 2rem;
+    /* the whole menu stands on one screen: every row and gap is a share of its height, down to a small phone */
+    --u: calc((100svh - var(--header-h)) / 100);
+    --disc: clamp(32px, 7.6 * var(--u), 52px);
+    padding: clamp(0.25rem, 1.2 * var(--u), 0.75rem) var(--gutter) max(clamp(0.7rem, 2.6 * var(--u), 2rem), env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
-    gap: 1.75rem;
+    gap: clamp(0.7rem, 3 * var(--u), 1.75rem);
   }
   .mnav[hidden] {
     display: none;
@@ -386,15 +389,15 @@ const here = d.nav.languages.find((l) => l.code === lang) ?? d.nav.languages[0];
   }
   .mnav__worlds a {
     display: grid;
-    grid-template-columns: 52px 1fr auto;
+    grid-template-columns: var(--disc) 1fr auto;
     align-items: center;
     gap: 1rem;
-    padding: 0.8rem 0;
+    padding: clamp(0.3rem, 1.6 * var(--u), 0.8rem) 0;
     border-bottom: 1px solid var(--gold-faint);
   }
   .mnav__disc {
-    width: 52px;
-    height: 52px;
+    width: var(--disc);
+    height: var(--disc);
     border-radius: 50%;
     overflow: hidden;
     box-shadow:
@@ -416,7 +419,7 @@ const here = d.nav.languages.find((l) => l.code === lang) ?? d.nav.languages[0];
     gap: 0.15rem;
   }
   .mnav__name {
-    font-size: 1.6rem;
+    font-size: clamp(1.3rem, 4.2 * var(--u), 1.6rem);
     line-height: 1;
     color: var(--ink-1);
   }
@@ -449,7 +452,7 @@ const here = d.nav.languages.find((l) => l.code === lang) ?? d.nav.languages[0];
   .mnav__more {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.9rem 1rem;
+    gap: clamp(0.4rem, 1.8 * var(--u), 0.9rem) 1rem;
   }
   .mnav__more a {
     font-size: 0.95rem;
@@ -457,7 +460,7 @@ const here = d.nav.languages.find((l) => l.code === lang) ?? d.nav.languages[0];
   }
   .mnav__foot {
     display: grid;
-    gap: 1.25rem;
+    gap: clamp(0.5rem, 2 * var(--u), 1.25rem);
     margin-top: auto;
   }
   .mnav__foot :global(.mnav__cta) {
@@ -478,6 +481,24 @@ const here = d.nav.languages.find((l) => l.code === lang) ?? d.nav.languages[0];
   }
   .mnav__langs .is-off {
     color: var(--ink-4);
+  }
+
+  /* a phone on its side: the worlds in two columns, the rest in one line under them */
+  @media (max-height: 460px) and (orientation: landscape) {
+    .mnav__worlds {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 2.5rem;
+    }
+    .mnav__more {
+      grid-template-columns: repeat(4, auto);
+      justify-content: space-between;
+    }
+    .mnav__foot {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      column-gap: 2rem;
+    }
   }
 
   @media (max-width: 1180px) {

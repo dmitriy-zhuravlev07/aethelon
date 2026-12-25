@@ -430,17 +430,27 @@ const ticks = Array.from({ length: 72 }, (_, i) => i);
     }
     .mech__inner {
       grid-template-columns: 1fr;
-      grid-template-rows: auto 1fr;
+      /* the text takes the height it needs, the sphere the rest: nothing is cut off at the foot of the screen */
+      grid-template-rows: minmax(0, 1fr) auto;
       gap: 0.5rem;
       height: 100%;
-      align-content: start;
       padding-top: calc(var(--header-h) + 0.5rem);
+      padding-bottom: clamp(0.75rem, 3svh, 2rem);
     }
     .mech__visual {
-      width: min(86vw, 44svh);
+      container-type: size;
+      --side: min(86vw, 44svh);
+      width: auto;
+      height: 100%;
+      max-width: var(--side);
+      max-height: var(--side);
     }
     .mech__text {
       gap: 1rem;
+      max-width: none;
+    }
+    .mech__panel {
+      gap: 0.75rem;
     }
     .mech__navname {
       font-size: 0.58rem;
@@ -453,13 +463,15 @@ const ticks = Array.from({ length: 72 }, (_, i) => i);
       font-size: 1.05rem;
     }
     .mech__hname {
-      font-size: 1rem;
+      font-size: clamp(0.62rem, 5.4cqw, 1rem);
+      letter-spacing: 0.16em;
     }
     .mech__hwill {
       display: none;
     }
     .ae {
-      gap: 0.75rem;
+      gap: 0.6rem;
+      margin-top: 0;
     }
     .ae__tab {
       font-size: 0.6rem;
@@ -473,6 +485,63 @@ const ticks = Array.from({ length: 72 }, (_, i) => i);
     }
     .ae__text {
       font-size: 1rem;
+    }
+  }
+  /* short phones: the text a step smaller, so the sphere keeps its place */
+  @media (max-width: 899px) and (max-height: 700px) {
+    .mech__panel h2 {
+      font-size: 2rem;
+    }
+    .mech__panel .lead,
+    .ae__text {
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+    .ae__name {
+      font-size: 1.4rem;
+      margin-bottom: 0.35rem;
+    }
+    .ae__tab {
+      padding-bottom: 0.55rem;
+    }
+  }
+  @media (max-width: 899px) and (max-height: 620px) {
+    .mech__text {
+      gap: 0.75rem;
+    }
+    .mech__panel {
+      gap: 0.5rem;
+    }
+    .mech__panel h2 {
+      font-size: 1.7rem;
+    }
+    .mech__panel .lead,
+    .ae__text {
+      font-size: 0.88rem;
+      line-height: 1.4;
+    }
+  }
+  /* a phone on its side: the sphere beside the text again */
+  @media (max-width: 899px) and (max-height: 460px) and (orientation: landscape) {
+    .mech__inner {
+      grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 1.5rem;
+      padding-top: calc(var(--header-h) - 0.5rem);
+    }
+    .mech__visual {
+      --side: min(34vw, 74svh);
+      align-self: center;
+    }
+    .mech__text {
+      align-self: center;
+      gap: 0.6rem;
+    }
+    .mech__panel h2 {
+      font-size: 1.5rem;
+    }
+    .ae__name {
+      font-size: 1.2rem;
     }
   }
 </style>

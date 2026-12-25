@@ -104,7 +104,8 @@ const TONE = { warm: '240 196 120', cold: '200 210 228', snow: '214 222 236' } a
           </div>
         ))
       }
-      <!-- phones: the cards are a row to swipe; the dots say which one is in the middle, the arrows move it.
+      <!-- phones: the cards are a row to swipe; the dots say which one is in the middle, the arrows move it, and the
+           button under them chooses it.
            Each card is a button of its own, so these helpers stay out of the keyboard and the reader's way. -->
       <div class="rt-swipe" data-swipe aria-hidden="true">
         <button type="button" class="rt-swipe__arrow" data-swipe-go="-1" tabindex="-1">
@@ -116,6 +117,7 @@ const TONE = { warm: '240 196 120', cold: '200 210 228', snow: '214 222 236' } a
         <button type="button" class="rt-swipe__arrow" data-swipe-go="1" tabindex="-1">
           <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"></path></svg>
         </button>
+        <button type="button" class="rt-swipe__choose" data-swipe-choose tabindex="-1">{t.choose}</button>
       </div>
     </div>
 
@@ -1204,11 +1206,52 @@ const TONE = { warm: '240 196 120', cold: '200 210 228', snow: '214 222 236' } a
     }
 
     .rt-swipe {
-      display: flex;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
       align-items: center;
       gap: 0.9rem;
       margin-top: 0.5rem;
+    }
+    /* the choice itself: a gilt plaque like the site's other buttons, on a line of its own under the arrows */
+    .rt-swipe__choose {
+      --k: 9px;
+      position: relative;
+      isolation: isolate;
+      grid-column: 1 / -1;
+      height: 46px;
+      font-family: var(--font-caps);
+      font-size: 0.76rem;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-indent: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold-hi);
+      transition: opacity 0.4s;
+    }
+    .rt-swipe__choose::before,
+    .rt-swipe__choose::after {
+      content: '';
+      position: absolute;
+      clip-path: polygon(var(--kk) 0, calc(100% - var(--kk)) 0, 100% var(--kk), 100% calc(100% - var(--kk)), calc(100% - var(--kk)) 100%, var(--kk) 100%, 0 calc(100% - var(--kk)), 0 var(--kk));
+    }
+    .rt-swipe__choose::before {
+      --kk: var(--k);
+      inset: 0;
+      z-index: -2;
+      background: linear-gradient(180deg, #f6dfa8 0%, #8c6f3e 50%, #e9c98a 100%);
+      opacity: 0.8;
+    }
+    .rt-swipe__choose::after {
+      --kk: calc(var(--k) - 0.4px);
+      inset: 1px;
+      z-index: -1;
+      background:
+        radial-gradient(120% 90% at 50% 0%, rgb(246 223 168 / 0.14), transparent 60%),
+        linear-gradient(180deg, #171d31, #090b15);
+    }
+    /* once a picture is taken, the row rests until the next one comes */
+    .rt-step.is-chosen ~ .rt-swipe .rt-swipe__choose {
+      opacity: 0.45;
     }
     .rt-swipe__arrow {
       --k: 8px;
@@ -1241,6 +1284,13 @@ const TONE = { warm: '240 196 120', cold: '200 210 228', snow: '214 222 236' } a
       z-index: -1;
       background: linear-gradient(180deg, #151a29, #090b13);
     }
+    /* the plate is drawn 4px inside its touch area: the two arrows stand flush with the button under them */
+    .rt-swipe__arrow:first-child {
+      margin-left: -4px;
+    }
+    .rt-swipe__dots + .rt-swipe__arrow {
+      margin-right: -4px;
+    }
     .rt-swipe__arrow svg {
       width: 14px;
       height: 14px;
@@ -1255,6 +1305,7 @@ const TONE = { warm: '240 196 120', cold: '200 210 228', snow: '214 222 236' } a
     }
     .rt-swipe__dots {
       display: flex;
+      justify-content: center;
       align-items: center;
       gap: 0.7rem;
     }
